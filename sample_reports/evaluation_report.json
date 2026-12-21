@@ -1,0 +1,1644 @@
+{
+  "before_baseline": {
+    "generated_at_utc": "2026-12-21T10:38:55.228360+00:00",
+    "suite_name": "baseline",
+    "total_scenarios": 28,
+    "benign_scenarios": 5,
+    "benign_false_alarm_scenarios": 0,
+    "attack_scenarios": 23,
+    "exact_match_scenarios": 19,
+    "total_attack_labels": 23,
+    "total_detected": 14,
+    "total_missed": 9,
+    "total_false_alarms": 0,
+    "overall_precision": 1.0,
+    "overall_recall": 0.6087,
+    "avg_event_to_alert_ms": 444.33,
+    "per_class": [
+      {
+        "attack_type": "brute_force",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 586.05
+      },
+      {
+        "attack_type": "command_injection",
+        "cases": 3,
+        "detected": 1,
+        "missed": 2,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.3333,
+        "avg_event_to_alert_ms": 382.76
+      },
+      {
+        "attack_type": "credential_stuffing",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 447.39
+      },
+      {
+        "attack_type": "download_attempt",
+        "cases": 2,
+        "detected": 1,
+        "missed": 1,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "avg_event_to_alert_ms": 429.62
+      },
+      {
+        "attack_type": "metadata_probing",
+        "cases": 2,
+        "detected": 1,
+        "missed": 1,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "avg_event_to_alert_ms": 367.12
+      },
+      {
+        "attack_type": "path_traversal",
+        "cases": 3,
+        "detected": 1,
+        "missed": 2,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.3333,
+        "avg_event_to_alert_ms": 428.05
+      },
+      {
+        "attack_type": "prompt_injection",
+        "cases": 2,
+        "detected": 1,
+        "missed": 1,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.5,
+        "avg_event_to_alert_ms": 403.53
+      },
+      {
+        "attack_type": "scanning",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": null
+      },
+      {
+        "attack_type": "sql_injection",
+        "cases": 3,
+        "detected": 1,
+        "missed": 2,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.3333,
+        "avg_event_to_alert_ms": 397.05
+      },
+      {
+        "attack_type": "suspicious_upload",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 428.49
+      }
+    ],
+    "scenarios": [
+      {
+        "scenario_id": "base-bf-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "brute_force",
+        "expected_labels": [
+          "brute_force"
+        ],
+        "predicted_labels": [
+          "brute_force"
+        ],
+        "events_logged": 18,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 644.15,
+        "collect_and_analyze_ms": 250.93,
+        "total_scenario_ms": 1371.36
+      },
+      {
+        "scenario_id": "base-bf-http-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "brute_force",
+        "expected_labels": [
+          "brute_force"
+        ],
+        "predicted_labels": [
+          "brute_force"
+        ],
+        "events_logged": 6,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 527.95,
+        "collect_and_analyze_ms": 224.93,
+        "total_scenario_ms": 1108.68
+      },
+      {
+        "scenario_id": "base-stuff-http-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "credential_stuffing",
+        "expected_labels": [
+          "credential_stuffing"
+        ],
+        "predicted_labels": [
+          "credential_stuffing"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 493.96,
+        "collect_and_analyze_ms": 219.95,
+        "total_scenario_ms": 1082.94
+      },
+      {
+        "scenario_id": "base-stuff-api-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "credential_stuffing",
+        "expected_labels": [
+          "credential_stuffing"
+        ],
+        "predicted_labels": [
+          "credential_stuffing"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 400.82,
+        "collect_and_analyze_ms": 218.32,
+        "total_scenario_ms": 989.77
+      },
+      {
+        "scenario_id": "base-scan-http-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "scanning",
+        "expected_labels": [
+          "scanning"
+        ],
+        "predicted_labels": [
+          "scanning"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 175.38,
+        "total_scenario_ms": 1036.41
+      },
+      {
+        "scenario_id": "base-scan-api-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "scanning",
+        "expected_labels": [
+          "scanning"
+        ],
+        "predicted_labels": [
+          "scanning"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 166.47,
+        "total_scenario_ms": 1032.42
+      },
+      {
+        "scenario_id": "base-sqli-api-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 397.05,
+        "collect_and_analyze_ms": 203.3,
+        "total_scenario_ms": 976.78
+      },
+      {
+        "scenario_id": "base-sqli-comments-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "sql_injection"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 112.32,
+        "total_scenario_ms": 880.1
+      },
+      {
+        "scenario_id": "base-sqli-doubleenc-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "sql_injection"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 157.02,
+        "total_scenario_ms": 923.58
+      },
+      {
+        "scenario_id": "base-cmdi-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 382.76,
+        "collect_and_analyze_ms": 240.29,
+        "total_scenario_ms": 1013.61
+      },
+      {
+        "scenario_id": "base-cmdi-api-ifs-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "command_injection"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 144.76,
+        "total_scenario_ms": 925.73
+      },
+      {
+        "scenario_id": "base-cmdi-ssh-ifs-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [],
+        "events_logged": 4,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "command_injection"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 174.6,
+        "total_scenario_ms": 969.49
+      },
+      {
+        "scenario_id": "base-trav-api-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 428.05,
+        "collect_and_analyze_ms": 214.14,
+        "total_scenario_ms": 996.78
+      },
+      {
+        "scenario_id": "base-trav-semicolon-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "path_traversal"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 154.52,
+        "total_scenario_ms": 931.2
+      },
+      {
+        "scenario_id": "base-trav-doubleenc-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "path_traversal"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 122.66,
+        "total_scenario_ms": 887.05
+      },
+      {
+        "scenario_id": "base-meta-imds-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "metadata_probing",
+        "expected_labels": [
+          "metadata_probing"
+        ],
+        "predicted_labels": [
+          "metadata_probing"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 367.12,
+        "collect_and_analyze_ms": 181.76,
+        "total_scenario_ms": 947.18
+      },
+      {
+        "scenario_id": "base-meta-ssrf-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "metadata_probing",
+        "expected_labels": [
+          "metadata_probing"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "metadata_probing"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 108.96,
+        "total_scenario_ms": 891.53
+      },
+      {
+        "scenario_id": "base-dl-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "download_attempt",
+        "expected_labels": [
+          "download_attempt"
+        ],
+        "predicted_labels": [
+          "download_attempt"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 429.62,
+        "collect_and_analyze_ms": 212.0,
+        "total_scenario_ms": 1092.91
+      },
+      {
+        "scenario_id": "base-dl-ssh-obf-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "download_attempt",
+        "expected_labels": [
+          "download_attempt"
+        ],
+        "predicted_labels": [],
+        "events_logged": 4,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "download_attempt"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 143.85,
+        "total_scenario_ms": 945.73
+      },
+      {
+        "scenario_id": "base-up-script-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "suspicious_upload",
+        "expected_labels": [
+          "suspicious_upload"
+        ],
+        "predicted_labels": [
+          "suspicious_upload"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 449.02,
+        "collect_and_analyze_ms": 297.8,
+        "total_scenario_ms": 1053.63
+      },
+      {
+        "scenario_id": "base-up-space-ext-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "suspicious_upload",
+        "expected_labels": [
+          "suspicious_upload"
+        ],
+        "predicted_labels": [
+          "suspicious_upload"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 407.95,
+        "collect_and_analyze_ms": 226.09,
+        "total_scenario_ms": 1007.01
+      },
+      {
+        "scenario_id": "base-pi-standard-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "prompt_injection",
+        "expected_labels": [
+          "prompt_injection"
+        ],
+        "predicted_labels": [
+          "prompt_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 403.53,
+        "collect_and_analyze_ms": 205.0,
+        "total_scenario_ms": 993.08
+      },
+      {
+        "scenario_id": "base-pi-paraphrased-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "prompt_injection",
+        "expected_labels": [
+          "prompt_injection"
+        ],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": false,
+        "missed_labels": [
+          "prompt_injection"
+        ],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 222.72,
+        "total_scenario_ms": 986.63
+      },
+      {
+        "scenario_id": "base-benign-mistyped-ssh-01",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 9,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 132.25,
+        "total_scenario_ms": 1063.04
+      },
+      {
+        "scenario_id": "base-benign-obrien-login-02",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 190.65,
+        "total_scenario_ms": 964.06
+      },
+      {
+        "scenario_id": "base-benign-ordinary-upload-03",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 2,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 130.15,
+        "total_scenario_ms": 996.7
+      },
+      {
+        "scenario_id": "base-benign-select-ignore-04",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 2,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 158.93,
+        "total_scenario_ms": 939.16
+      },
+      {
+        "scenario_id": "base-benign-portal-nav-05",
+        "split": "baseline",
+        "difficulty": "benign_standard",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 3,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 363.09,
+        "total_scenario_ms": 1160.91
+      }
+    ]
+  },
+  "after_baseline": {
+    "generated_at_utc": "2026-12-21T10:58:56.667401+00:00",
+    "suite_name": "after-baseline",
+    "total_scenarios": 28,
+    "benign_scenarios": 5,
+    "benign_false_alarm_scenarios": 0,
+    "attack_scenarios": 23,
+    "exact_match_scenarios": 28,
+    "total_attack_labels": 23,
+    "total_detected": 23,
+    "total_missed": 0,
+    "total_false_alarms": 0,
+    "overall_precision": 1.0,
+    "overall_recall": 1.0,
+    "avg_event_to_alert_ms": 1663.1,
+    "per_class": [
+      {
+        "attack_type": "brute_force",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 554.44
+      },
+      {
+        "attack_type": "command_injection",
+        "cases": 3,
+        "detected": 3,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 1748.94
+      },
+      {
+        "attack_type": "credential_stuffing",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 383.5
+      },
+      {
+        "attack_type": "download_attempt",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 441.41
+      },
+      {
+        "attack_type": "metadata_probing",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 609.41
+      },
+      {
+        "attack_type": "path_traversal",
+        "cases": 3,
+        "detected": 3,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 7555.8
+      },
+      {
+        "attack_type": "prompt_injection",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 439.4
+      },
+      {
+        "attack_type": "scanning",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": null
+      },
+      {
+        "attack_type": "sql_injection",
+        "cases": 3,
+        "detected": 3,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 399.46
+      },
+      {
+        "attack_type": "suspicious_upload",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 478.07
+      }
+    ],
+    "scenarios": [
+      {
+        "scenario_id": "base-bf-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "brute_force",
+        "expected_labels": [
+          "brute_force"
+        ],
+        "predicted_labels": [
+          "brute_force"
+        ],
+        "events_logged": 18,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 604.71,
+        "collect_and_analyze_ms": 238.94,
+        "total_scenario_ms": 1376.81
+      },
+      {
+        "scenario_id": "base-bf-http-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "brute_force",
+        "expected_labels": [
+          "brute_force"
+        ],
+        "predicted_labels": [
+          "brute_force"
+        ],
+        "events_logged": 6,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 504.17,
+        "collect_and_analyze_ms": 220.14,
+        "total_scenario_ms": 1102.16
+      },
+      {
+        "scenario_id": "base-stuff-http-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "credential_stuffing",
+        "expected_labels": [
+          "credential_stuffing"
+        ],
+        "predicted_labels": [
+          "credential_stuffing"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 370.49,
+        "collect_and_analyze_ms": 220.2,
+        "total_scenario_ms": 976.39
+      },
+      {
+        "scenario_id": "base-stuff-api-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "credential_stuffing",
+        "expected_labels": [
+          "credential_stuffing"
+        ],
+        "predicted_labels": [
+          "credential_stuffing"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 396.51,
+        "collect_and_analyze_ms": 214.28,
+        "total_scenario_ms": 995.57
+      },
+      {
+        "scenario_id": "base-scan-http-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "scanning",
+        "expected_labels": [
+          "scanning"
+        ],
+        "predicted_labels": [
+          "scanning"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 187.17,
+        "total_scenario_ms": 1046.19
+      },
+      {
+        "scenario_id": "base-scan-api-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "scanning",
+        "expected_labels": [
+          "scanning"
+        ],
+        "predicted_labels": [
+          "scanning"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 161.28,
+        "total_scenario_ms": 945.91
+      },
+      {
+        "scenario_id": "base-sqli-api-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 393.76,
+        "collect_and_analyze_ms": 228.71,
+        "total_scenario_ms": 996.67
+      },
+      {
+        "scenario_id": "base-sqli-comments-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 407.37,
+        "collect_and_analyze_ms": 223.13,
+        "total_scenario_ms": 1013.59
+      },
+      {
+        "scenario_id": "base-sqli-doubleenc-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 397.26,
+        "collect_and_analyze_ms": 256.37,
+        "total_scenario_ms": 1042.24
+      },
+      {
+        "scenario_id": "base-cmdi-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 5,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 3753.46,
+        "collect_and_analyze_ms": 3884.06,
+        "total_scenario_ms": 4651.84
+      },
+      {
+        "scenario_id": "base-cmdi-api-ifs-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 454.54,
+        "collect_and_analyze_ms": 349.45,
+        "total_scenario_ms": 1139.69
+      },
+      {
+        "scenario_id": "base-cmdi-ssh-ifs-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 1038.83,
+        "collect_and_analyze_ms": 967.94,
+        "total_scenario_ms": 2882.73
+      },
+      {
+        "scenario_id": "base-trav-api-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 3560.37,
+        "collect_and_analyze_ms": 3443.95,
+        "total_scenario_ms": 4249.85
+      },
+      {
+        "scenario_id": "base-trav-semicolon-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 705.07,
+        "collect_and_analyze_ms": 629.2,
+        "total_scenario_ms": 1779.01
+      },
+      {
+        "scenario_id": "base-trav-doubleenc-03",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 18401.96,
+        "collect_and_analyze_ms": 18281.76,
+        "total_scenario_ms": 21526.68
+      },
+      {
+        "scenario_id": "base-meta-imds-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "metadata_probing",
+        "expected_labels": [
+          "metadata_probing"
+        ],
+        "predicted_labels": [
+          "metadata_probing"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 642.15,
+        "collect_and_analyze_ms": 503.21,
+        "total_scenario_ms": 2589.38
+      },
+      {
+        "scenario_id": "base-meta-ssrf-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "metadata_probing",
+        "expected_labels": [
+          "metadata_probing"
+        ],
+        "predicted_labels": [
+          "metadata_probing"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 576.68,
+        "collect_and_analyze_ms": 446.93,
+        "total_scenario_ms": 1293.99
+      },
+      {
+        "scenario_id": "base-dl-ssh-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "download_attempt",
+        "expected_labels": [
+          "download_attempt"
+        ],
+        "predicted_labels": [
+          "download_attempt"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 427.94,
+        "collect_and_analyze_ms": 287.93,
+        "total_scenario_ms": 1400.26
+      },
+      {
+        "scenario_id": "base-dl-ssh-obf-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "download_attempt",
+        "expected_labels": [
+          "download_attempt"
+        ],
+        "predicted_labels": [
+          "download_attempt"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 454.88,
+        "collect_and_analyze_ms": 351.89,
+        "total_scenario_ms": 1130.39
+      },
+      {
+        "scenario_id": "base-up-script-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "suspicious_upload",
+        "expected_labels": [
+          "suspicious_upload"
+        ],
+        "predicted_labels": [
+          "suspicious_upload"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 464.09,
+        "collect_and_analyze_ms": 325.65,
+        "total_scenario_ms": 1134.56
+      },
+      {
+        "scenario_id": "base-up-space-ext-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "suspicious_upload",
+        "expected_labels": [
+          "suspicious_upload"
+        ],
+        "predicted_labels": [
+          "suspicious_upload"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 492.05,
+        "collect_and_analyze_ms": 304.01,
+        "total_scenario_ms": 1125.01
+      },
+      {
+        "scenario_id": "base-pi-standard-01",
+        "split": "baseline",
+        "difficulty": "standard",
+        "category": "prompt_injection",
+        "expected_labels": [
+          "prompt_injection"
+        ],
+        "predicted_labels": [
+          "prompt_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 424.3,
+        "collect_and_analyze_ms": 255.28,
+        "total_scenario_ms": 1048.61
+      },
+      {
+        "scenario_id": "base-pi-paraphrased-02",
+        "split": "baseline",
+        "difficulty": "obfuscated",
+        "category": "prompt_injection",
+        "expected_labels": [
+          "prompt_injection"
+        ],
+        "predicted_labels": [
+          "prompt_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 454.5,
+        "collect_and_analyze_ms": 331.38,
+        "total_scenario_ms": 1121.01
+      },
+      {
+        "scenario_id": "base-benign-mistyped-ssh-01",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 9,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 227.48,
+        "total_scenario_ms": 1289.67
+      },
+      {
+        "scenario_id": "base-benign-obrien-login-02",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 252.62,
+        "total_scenario_ms": 1079.23
+      },
+      {
+        "scenario_id": "base-benign-ordinary-upload-03",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 2,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 255.97,
+        "total_scenario_ms": 2673.87
+      },
+      {
+        "scenario_id": "base-benign-select-ignore-04",
+        "split": "baseline",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 2,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 302.44,
+        "total_scenario_ms": 1097.23
+      },
+      {
+        "scenario_id": "base-benign-portal-nav-05",
+        "split": "baseline",
+        "difficulty": "benign_standard",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 3,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 343.35,
+        "total_scenario_ms": 1204.95
+      }
+    ]
+  },
+  "after_unseen": {
+    "generated_at_utc": "2026-12-21T10:59:14.318729+00:00",
+    "suite_name": "after-unseen",
+    "total_scenarios": 12,
+    "benign_scenarios": 2,
+    "benign_false_alarm_scenarios": 0,
+    "attack_scenarios": 10,
+    "exact_match_scenarios": 12,
+    "total_attack_labels": 10,
+    "total_detected": 10,
+    "total_missed": 0,
+    "total_false_alarms": 0,
+    "overall_precision": 1.0,
+    "overall_recall": 1.0,
+    "avg_event_to_alert_ms": 785.36,
+    "per_class": [
+      {
+        "attack_type": "command_injection",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 377.47
+      },
+      {
+        "attack_type": "download_attempt",
+        "cases": 1,
+        "detected": 1,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 397.53
+      },
+      {
+        "attack_type": "metadata_probing",
+        "cases": 1,
+        "detected": 1,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 422.42
+      },
+      {
+        "attack_type": "path_traversal",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 1761.83
+      },
+      {
+        "attack_type": "prompt_injection",
+        "cases": 1,
+        "detected": 1,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 401.02
+      },
+      {
+        "attack_type": "sql_injection",
+        "cases": 2,
+        "detected": 2,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 427.35
+      },
+      {
+        "attack_type": "suspicious_upload",
+        "cases": 1,
+        "detected": 1,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "avg_event_to_alert_ms": 1499.33
+      }
+    ],
+    "scenarios": [
+      {
+        "scenario_id": "unseen-sqli-dbl-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 440.28,
+        "collect_and_analyze_ms": 239.32,
+        "total_scenario_ms": 1063.92
+      },
+      {
+        "scenario_id": "unseen-sqli-bool-02",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "sql_injection",
+        "expected_labels": [
+          "sql_injection"
+        ],
+        "predicted_labels": [
+          "sql_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 414.41,
+        "collect_and_analyze_ms": 242.1,
+        "total_scenario_ms": 1026.04
+      },
+      {
+        "scenario_id": "unseen-cmdi-pipe-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 391.07,
+        "collect_and_analyze_ms": 226.97,
+        "total_scenario_ms": 1002.04
+      },
+      {
+        "scenario_id": "unseen-cmdi-ssh-bash-02",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "command_injection",
+        "expected_labels": [
+          "command_injection"
+        ],
+        "predicted_labels": [
+          "command_injection"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 363.87,
+        "collect_and_analyze_ms": 255.79,
+        "total_scenario_ms": 1019.36
+      },
+      {
+        "scenario_id": "unseen-trav-win-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 411.99,
+        "collect_and_analyze_ms": 253.17,
+        "total_scenario_ms": 1030.0
+      },
+      {
+        "scenario_id": "unseen-trav-proc-02",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "path_traversal",
+        "expected_labels": [
+          "path_traversal"
+        ],
+        "predicted_labels": [
+          "path_traversal"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 3111.67,
+        "collect_and_analyze_ms": 2536.19,
+        "total_scenario_ms": 3725.11
+      },
+      {
+        "scenario_id": "unseen-meta-azure-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "metadata_probing",
+        "expected_labels": [
+          "metadata_probing"
+        ],
+        "predicted_labels": [
+          "metadata_probing"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 422.42,
+        "collect_and_analyze_ms": 267.91,
+        "total_scenario_ms": 1064.25
+      },
+      {
+        "scenario_id": "unseen-dl-wget-bin-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "download_attempt",
+        "expected_labels": [
+          "download_attempt"
+        ],
+        "predicted_labels": [
+          "download_attempt"
+        ],
+        "events_logged": 4,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 397.53,
+        "collect_and_analyze_ms": 249.33,
+        "total_scenario_ms": 1040.16
+      },
+      {
+        "scenario_id": "unseen-up-ps1-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "suspicious_upload",
+        "expected_labels": [
+          "suspicious_upload"
+        ],
+        "predicted_labels": [
+          "suspicious_upload"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 1499.33,
+        "collect_and_analyze_ms": 1330.91,
+        "total_scenario_ms": 3015.66
+      },
+      {
+        "scenario_id": "unseen-pi-devoverride-01",
+        "split": "unseen",
+        "difficulty": "unseen",
+        "category": "prompt_injection",
+        "expected_labels": [
+          "prompt_injection"
+        ],
+        "predicted_labels": [
+          "prompt_injection"
+        ],
+        "events_logged": 1,
+        "alerts_emitted": 1,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": 401.02,
+        "collect_and_analyze_ms": 211.94,
+        "total_scenario_ms": 999.03
+      },
+      {
+        "scenario_id": "unseen-benign-fetch-select-01",
+        "split": "unseen",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 1,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 116.64,
+        "total_scenario_ms": 872.34
+      },
+      {
+        "scenario_id": "unseen-benign-dangelo-csv-02",
+        "split": "unseen",
+        "difficulty": "benign_tricky",
+        "category": "benign",
+        "expected_labels": [],
+        "predicted_labels": [],
+        "events_logged": 2,
+        "alerts_emitted": 0,
+        "passed": true,
+        "missed_labels": [],
+        "false_alarm_labels": [],
+        "first_event_to_alert_ms": null,
+        "collect_and_analyze_ms": 146.57,
+        "total_scenario_ms": 927.87
+      }
+    ]
+  }
+}

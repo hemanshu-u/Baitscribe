@@ -1,0 +1,39 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+*.key
+*.pem
+*.crt
+
+# Local database and runtime artifacts
+logs/
+doc/
+storage/*.db*
+storage/*.sqlite*
+storage/objects/
+sample_logs/*.jsonl
+!sample_logs/demo_events_sample.jsonl
+sample_reports/*.pdf
+sample_reports/*.html
+*.gguf
+
+# Node / Vite dashboard
+node_modules/
+dashboard/node_modules/
+dashboard/dist/
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
