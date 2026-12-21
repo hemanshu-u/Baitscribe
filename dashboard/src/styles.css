@@ -707,21 +707,24 @@ body {
 
 .filament-flow-gold {
   stroke-dasharray: 7 10;
-  animation: flowDash 2.2s linear infinite;
+  animation: flowDashGold 2.1s linear infinite;
 }
 
 .filament-flow-teal {
-  stroke-dasharray: 6 9;
-  animation: flowDash 1.9s linear infinite;
+  stroke-dasharray: 5 12;
+  animation: flowDashTeal 2.4s linear infinite;
 }
 
 .port-beacon {
-  animation: pulseSoft 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: beaconPulse 2.4s ease-in-out infinite;
 }
 
 .port-beacon-1 { animation-delay: 0s; }
 .port-beacon-2 { animation-delay: 0.4s; }
 .port-beacon-3 { animation-delay: 0.8s; }
+.port-beacon-4 { animation-delay: 1.2s; }
 
 .node-col-core,
 .node-col-pillars,
@@ -738,8 +741,8 @@ body {
 }
 
 .core-orb-ring {
-  width: 128px;
-  height: 128px;
+  width: 118px;
+  height: 118px;
   position: relative;
   display: grid;
   place-items: center;
@@ -748,55 +751,68 @@ body {
 .core-orbit-svg {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 118px;
+  height: 118px;
   pointer-events: none;
+  overflow: visible;
 }
 
 .core-orbit-cw {
-  transform-origin: 70px 70px;
-  animation: spinCW 28s linear infinite;
+  transform-box: view-box;
+  transform-origin: 59px 59px;
+  animation: spinCW 26s linear infinite;
 }
 
 .core-orbit-ccw {
-  transform-origin: 70px 70px;
-  animation: spinCCW 22s linear infinite;
+  transform-box: view-box;
+  transform-origin: 59px 59px;
+  animation: spinCCW 20s linear infinite;
 }
 
 .core-orbit-ccw-slow {
-  transform-origin: 70px 70px;
-  animation: spinCCW 38s linear infinite;
+  transform-box: view-box;
+  transform-origin: 59px 59px;
+  animation: spinCCW 34s linear infinite;
 }
 
 .core-orb-radar {
   position: absolute;
-  inset: 14px;
+  inset: 30px;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(179, 252, 233, 0.2), transparent 36%);
-  animation: spinCW 7s linear infinite;
+  background: conic-gradient(
+    from 0deg,
+    rgba(179, 252, 233, 0.34),
+    rgba(179, 252, 233, 0.08) 26%,
+    transparent 45%
+  );
+  animation: spinCW 5.5s linear infinite;
   pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: screen;
 }
 
 .core-orb-inner {
-  width: 82px;
-  height: 82px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
-  background: rgba(25, 22, 19, 0.94);
-  border: 1px solid rgba(250, 246, 234, 0.22);
+  background: radial-gradient(circle at 38% 35%, #2a2824 0%, #161513 68%, #0e0d0c 100%);
+  border: 1px solid rgba(179, 252, 233, 0.32);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
   z-index: 2;
-  box-shadow: 0 0 28px rgba(179, 252, 233, 0.14);
+  box-shadow:
+    inset 0 0 14px rgba(179, 252, 233, 0.14),
+    0 0 24px rgba(179, 252, 233, 0.16);
 }
 
 .core-orb-glow {
   position: absolute;
   inset: -6px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(179, 252, 233, 0.16), transparent 68%);
+  background: radial-gradient(circle, rgba(179, 252, 233, 0.2), transparent 68%);
   pointer-events: none;
 }
 
@@ -2180,9 +2196,32 @@ tbody tr:hover td {
   to { transform: rotate(0deg); }
 }
 
-@keyframes flowDash {
+@keyframes flowDashGold {
+  from {
+    stroke-dashoffset: 0;
+  }
   to {
     stroke-dashoffset: -34;
+  }
+}
+
+@keyframes flowDashTeal {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -34;
+  }
+}
+
+@keyframes beaconPulse {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.32;
+    transform: scale(1.48);
   }
 }
 
