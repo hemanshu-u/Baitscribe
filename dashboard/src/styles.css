@@ -217,7 +217,7 @@ html {
   background-color: var(--bg-canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 14.5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
@@ -292,9 +292,9 @@ body {
 }
 
 .page-container {
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 22px 28px 68px;
+  padding: 14px 26px 56px;
 }
 
 .main-stage {
@@ -314,9 +314,9 @@ body {
 }
 
 .command-inner {
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 0 28px;
+  padding: 0 26px;
 }
 
 /* Strip 1: Micro-Status Eyebrow Strip */
@@ -326,7 +326,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
   font-size: 0.72rem;
   color: var(--ink-2);
@@ -456,27 +456,27 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 18px 0 14px;
+  gap: 16px;
+  padding: 11px 0 9px;
   flex-wrap: wrap;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
 .brand-emblem {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   background: var(--brand-badge-bg);
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--brand-badge-bd);
   box-shadow: var(--brand-badge-shadow);
   flex-shrink: 0;
@@ -499,7 +499,7 @@ body {
 .brand-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.9rem;
+  font-size: 1.68rem;
   font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -597,9 +597,9 @@ body {
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   font-weight: 500;
-  padding: 10px 2px 12px;
+  padding: 7px 2px 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1026,10 +1026,10 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   box-shadow: var(--shadow-sm);
   transition: background-color 0.25s ease, border-color 0.25s ease;
 }
@@ -1045,9 +1045,10 @@ body {
 .inspector-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.54rem;
+  font-size: 1.4rem;
   font-weight: 400;
   letter-spacing: -0.03em;
+  line-height: 1.1;
   color: var(--ink);
 }
 
@@ -1063,15 +1064,17 @@ body {
   background: var(--bg-canvas);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 14px;
+  padding: 10px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .matrix-label {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -1079,32 +1082,33 @@ body {
 
 .matrix-big {
   font-family: var(--font-serif);
-  font-size: 2rem;
+  font-size: 1.7rem;
   font-weight: 400;
-  line-height: 1;
+  line-height: 1.05;
   color: var(--ink);
 }
 
 .matrix-sub {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--ink-2);
 }
 
 .dot-matrix {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 6px;
+  gap: 3px;
+  flex: 0 0 162px;
+  margin-top: 0;
 }
 
 .dot-col {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2.5px;
 }
 
 .dot-pip {
-  height: 5px;
+  height: 4px;
   border-radius: 2px;
   background: var(--bg-tint);
 }
@@ -1113,27 +1117,29 @@ body {
   background: var(--accent);
 }
 
-/* Balanced 2x2 Tile Grid (no orphan row) */
+/* Compact 2x2 Horizontal KPI Rows */
 .mini-tile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .mini-tile {
   background: var(--bg-canvas);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 7px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .mini-val {
   font-family: var(--font-serif);
-  font-size: 1.45rem;
-  line-height: 1.1;
+  font-size: 1.32rem;
+  line-height: 1;
   color: var(--ink);
 }
 
@@ -1147,10 +1153,10 @@ body {
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .inspector-ai-hdr {
@@ -1160,7 +1166,7 @@ body {
   gap: 10px;
   flex-wrap: wrap;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1169,9 +1175,13 @@ body {
 
 .inspector-ai-text {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--ink);
-  line-height: 1.45;
+  line-height: 1.42;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* ---------- AutoClip Numbers Band ---------- */
