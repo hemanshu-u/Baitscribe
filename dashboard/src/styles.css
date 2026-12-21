@@ -320,22 +320,23 @@ body {
 }
 
 .brand-emblem {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: 38px;
   border-radius: 10px;
-  background: #06070a;
+  background: #141311;
   display: grid;
   place-items: center;
   overflow: hidden;
-  border: 1px solid rgba(110, 178, 255, 0.34);
-  box-shadow: 0 2px 10px rgba(24, 16, 48, 0.22);
+  padding: 3px 4px;
+  border: 1px solid rgba(224, 107, 80, 0.36);
+  box-shadow: 0 2px 10px rgba(20, 19, 17, 0.24);
   flex-shrink: 0;
 }
 
 .brand-logo-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -814,6 +815,15 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(179, 252, 233, 0.2), transparent 68%);
   pointer-events: none;
+}
+
+.core-orb-logo {
+  width: 42px;
+  height: 28px;
+  object-fit: contain;
+  position: relative;
+  z-index: 3;
+  filter: drop-shadow(0 0 8px rgba(224, 107, 80, 0.28));
 }
 
 .core-label {

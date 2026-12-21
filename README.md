@@ -1,8 +1,12 @@
 <p align="center">
-  <img src="assets/baitscribe-logo.png" alt="BaitScribe Logo" width="148" />
+  <img src="assets/baitscribe-logo.png" alt="BaitScribe Logo" height="96" />
+  &nbsp;&nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/baitscribe-wordmark-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/baitscribe-wordmark-light.svg" />
+    <img src="assets/baitscribe-wordmark-light.svg" alt="BaitScribe" height="96" />
+  </picture>
 </p>
-
-<h1 align="center">BaitScribe</h1>
 
 <p align="center">
   <strong>Local-First Honeypot Trap, MITRE-Mapped Threat Analyzer &amp; Educational AI SOC Console</strong>

@@ -291,8 +291,8 @@ export function App() {
                 src={baitscribeLogo}
                 alt="BaitScribe logo"
                 className="brand-logo-img"
-                width={34}
-                height={34}
+                width={44}
+                height={32}
               />
             </div>
             <div className="brand-copy">

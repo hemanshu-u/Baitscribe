@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import baitscribeLogo from "../assets/baitscribe-logo.png";
 import { SeverityBadge } from "./SeverityBadge";
 
 function buildCubicFilament(x1, y1, x2, y2) {
@@ -566,6 +567,12 @@ export function TopologyConstellation({
               </svg>
               <div className="core-orb-radar" aria-hidden="true" />
               <div className="core-orb-inner">
+                <img
+                  src={baitscribeLogo}
+                  alt=""
+                  aria-hidden="true"
+                  className="brand-logo-img core-orb-logo"
+                />
                 <div className="core-orb-glow" />
               </div>
             </div>

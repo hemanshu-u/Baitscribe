@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="108" viewBox="0 0 440 108" role="img" aria-label="BaitScribe">
+  <defs>
+    <linearGradient id="accent-line-light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B13419" />
+      <stop offset="55%" stop-color="#D9822B" />
+      <stop offset="100%" stop-color="#1E9E89" />
+    </linearGradient>
+  </defs>
+
+  <text
+    x="4"
+    y="24"
+    fill="#B13419"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="11"
+    font-weight="600"
+    letter-spacing="1.6"
+  >LOOPBACK HONEYPOT · MITRE ANALYZER</text>
+
+  <text
+    x="2"
+    y="68"
+    font-family="Georgia, 'Instrument Serif', 'Times New Roman', serif"
+    font-size="48"
+    font-weight="400"
+    letter-spacing="-1.2"
+  >
+    <tspan fill="#211F1A">Bait</tspan><tspan fill="#B13419" font-style="italic">Scribe</tspan><tspan fill="#1E9E89" font-size="22" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600"> SOC</tspan>
+  </text>
+
+  <rect x="4" y="79" width="248" height="2.5" rx="1.25" fill="url(#accent-line-light)" />
+
+  <text
+    x="4"
+    y="99"
+    fill="#605C54"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+    font-size="13"
+    font-weight="500"
+  >127.0.0.1 Threat Traps · Secret Scrubbing · Guarded AI Briefs</text>
+</svg>
