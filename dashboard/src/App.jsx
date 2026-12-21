@@ -40,6 +40,7 @@ function buildDetectionQuery(filters, limit, offset) {
 export function App() {
   const [activeTab, setActiveTab] = useState("overview");
   const [theme, setTheme] = useState("light");
+  const [scrolled, setScrolled] = useState(false);
   const [summary, setSummary] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [topIps, setTopIps] = useState([]);
@@ -84,6 +85,16 @@ export function App() {
       document.documentElement.setAttribute("data-theme", theme);
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const loadDetailForDetection = useCallback(async (detOrId) => {
     const detId = typeof detOrId === "string" ? detOrId : detOrId.detection_id;
@@ -282,95 +293,49 @@ export function App() {
 
   return (
     <div className="app-shell" data-theme={theme}>
-      <header className="command-deck">
-        <div className="command-bar">
-          {/* Left: Brand Signature */}
-          <div className="brand">
-            <div className="brand-emblem">
-              <img
-                src={baitscribeLogo}
-                alt="BaitScribe logo"
-                className="brand-logo-img"
-                width={44}
-                height={32}
-              />
-            </div>
-            <div className="brand-copy">
-              <h1 className="brand-title">
-                BaitScribe <em className="brand-em">soc.</em>
-              </h1>
-            </div>
-          </div>
-
-          {/* Center: Sleek Floating Segmented Navigation Dock */}
-          <nav className="nav-dock" role="tablist" aria-label="SOC console views">
-            {navTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                className={`dock-tab ${activeTab === tab.id ? "dock-tab-active" : ""}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <>
-                    {" "}
-                    <span className="dock-count mono">({tab.count})</span>
-                  </>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          {/* Right: Precision Action Controls */}
-          <div className="command-actions">
-            <button
-              type="button"
-              className="cmd-btn cmd-btn-analyze"
-              disabled={analyzing}
-              onClick={handleRunAnalysis}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M8 1.5L9.8 6.2L14.5 8L9.8 9.8L8 14.5L6.2 9.8L1.5 8L6.2 6.2L8 1.5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
+      <header
+        className={`command-deck ${scrolled ? "command-deck-scrolled" : ""}`}
+      >
+        <div className="command-inner">
+          {/* Tier 1: Brand Identity + Segmented Console Dock + Theme Switch */}
+          <div className="command-bar">
+            <div className="brand">
+              <div className="brand-emblem">
+                <img
+                  src={baitscribeLogo}
+                  alt="BaitScribe logo"
+                  className="brand-logo-img"
+                  width={44}
+                  height={32}
                 />
-              </svg>
-              <span>{analyzing ? "Running Analysis..." : "Run Analysis"}</span>
-            </button>
+              </div>
+              <div className="brand-copy">
+                <h1 className="brand-title">
+                  BaitScribe <em className="brand-em">soc.</em>
+                </h1>
+              </div>
+            </div>
 
-            <button
-              type="button"
-              className="cmd-btn"
-              onClick={() => refreshAll({ skipIfBusy: false })}
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M13.5 8A5.5 5.5 0 1 1 12 4.2M13.5 2.5V5.5H10.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>Refresh</span>
-            </button>
-
-            <button
-              type="button"
-              className={`cmd-btn ${autoPoll ? "cmd-btn-poll-on" : ""}`}
-              aria-pressed={autoPoll}
-              onClick={() => setAutoPoll((v) => !v)}
-            >
-              <span
-                className={`hud-dot ${autoPoll ? "dot-online" : "dot-stale"}`}
-                aria-hidden="true"
-              />
-              <span>{autoPoll ? "Auto-Poll: 5s" : "Auto-Poll: Paused"}</span>
-            </button>
+            <nav className="nav-dock" role="tablist" aria-label="SOC console views">
+              {navTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`dock-tab ${activeTab === tab.id ? "dock-tab-active" : ""}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && (
+                    <>
+                      {" "}
+                      <span className="dock-count mono">({tab.count})</span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </nav>
 
             <button
               type="button"
@@ -404,45 +369,94 @@ export function App() {
               )}
               <span>{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
-
-            <button
-              type="button"
-              className="cmd-btn cmd-btn-danger"
-              onClick={() => setResetModalOpen(true)}
-            >
-              Reset Demo
-            </button>
-          </div>
-        </div>
-
-        <div className="horizon-line" aria-hidden="true" />
-
-        {/* Sub-Deck Micro-Telemetry HUD Strip */}
-        <div className="telemetry-ribbon">
-          <div className="telemetry-left mono">
-            <span className={`hud-status ${connectionBadge.cls}`}>
-              <span className={`hud-dot ${connectionBadge.dot}`} aria-hidden="true" />
-              {connectionBadge.text}
-            </span>
-            <span className="hud-sep" aria-hidden="true">//</span>
-            <span className="hud-chip">127.0.0.1 LAB ONLY</span>
-            <span className="hud-sep" aria-hidden="true">//</span>
-            <span className="hud-chip">
-              {aiConfig?.enabled && aiConfig?.key_present
-                ? `AI: ${aiConfig.provider_label}`
-                : "AI: TEMPLATE ONLY"}
-            </span>
           </div>
 
-          <div className="telemetry-sync mono">
-            <span className="hud-sync-dot" aria-hidden="true" />
-            <span>
-              {lastUpdated ? `Last updated: ${lastUpdated}` : "Synchronizing node..."}
-            </span>
+          <div className="horizon-line" aria-hidden="true" />
+
+          {/* Tier 2: Live Telemetry Ribbon + Precision Console Actions */}
+          <div className="telemetry-ribbon">
+            <div className="telemetry-left mono">
+              <span className={`hud-status ${connectionBadge.cls}`}>
+                <span className={`hud-dot ${connectionBadge.dot}`} aria-hidden="true" />
+                {connectionBadge.text}
+              </span>
+              <span className="hud-sep" aria-hidden="true" />
+              <span className="hud-chip">127.0.0.1 LAB ONLY</span>
+              <span className="hud-sep" aria-hidden="true" />
+              <span className="hud-chip">
+                {aiConfig?.enabled && aiConfig?.key_present
+                  ? `AI: ${aiConfig.provider_label}`
+                  : "AI: TEMPLATE ONLY"}
+              </span>
+              <span className="hud-sep" aria-hidden="true" />
+              <span className="telemetry-sync">
+                <span className="hud-sync-dot" aria-hidden="true" />
+                <span>
+                  {lastUpdated ? `Last updated: ${lastUpdated}` : "Synchronizing node..."}
+                </span>
+              </span>
+            </div>
+
+            <div className="command-actions">
+              <button
+                type="button"
+                className="cmd-btn cmd-btn-analyze"
+                disabled={analyzing}
+                onClick={handleRunAnalysis}
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M8 1.5L9.8 6.2L14.5 8L9.8 9.8L8 14.5L6.2 9.8L1.5 8L6.2 6.2L8 1.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                </svg>
+                <span>{analyzing ? "Running Analysis..." : "Run Analysis"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="cmd-btn"
+                onClick={() => refreshAll({ skipIfBusy: false })}
+              >
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M13.5 8A5.5 5.5 0 1 1 12 4.2M13.5 2.5V5.5H10.5"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Refresh</span>
+              </button>
+
+              <button
+                type="button"
+                className={`cmd-btn ${autoPoll ? "cmd-btn-poll-on" : ""}`}
+                aria-pressed={autoPoll}
+                onClick={() => setAutoPoll((v) => !v)}
+              >
+                <span
+                  className={`hud-dot ${autoPoll ? "dot-online" : "dot-stale"}`}
+                  aria-hidden="true"
+                />
+                <span>{autoPoll ? "Auto-Poll: 5s" : "Auto-Poll: Paused"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="cmd-btn cmd-btn-danger"
+                onClick={() => setResetModalOpen(true)}
+              >
+                Reset Demo
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
+      <div className="page-container">
       {apiOffline && (
         <div className="banner banner-offline" role="alert">
           <span>
@@ -589,6 +603,7 @@ export function App() {
           </>
         )}
       </main>
+      </div>
 
       <DemoResetModal
         open={resetModalOpen}

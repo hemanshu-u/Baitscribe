@@ -66,7 +66,7 @@
   color-scheme: light;
   --bg-canvas: #f8f6ef;
   --bg-tint: #eeebe1;
-  --bg-deck: rgba(248, 246, 239, 0.9);
+  --bg-deck: rgba(248, 246, 239, 0.94);
   --bg-card: #ffffff;
   --bg-card-soft: rgba(255, 255, 255, 0.64);
   --bg-card-hover: #fbf9f3;
@@ -136,7 +136,7 @@
   color-scheme: dark;
   --bg-canvas: #0f0e0c;
   --bg-tint: #1b1915;
-  --bg-deck: rgba(18, 17, 14, 0.88);
+  --bg-deck: rgba(16, 15, 13, 0.94);
   --bg-card: #171512;
   --bg-card-soft: rgba(25, 23, 19, 0.78);
   --bg-card-hover: #211e19;
@@ -277,9 +277,14 @@ body {
 /* ---------- Layout Shell ---------- */
 
 .app-shell {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.page-container {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 28px 68px;
+  padding: 22px 28px 68px;
 }
 
 .main-stage {
@@ -288,48 +293,61 @@ body {
   gap: 20px;
 }
 
-/* ---------- Top Editorial Navigation Deck ---------- */
+/* ---------- Top Editorial Navigation Deck (Flush Sticky Masterpiece) ---------- */
 
 .command-deck {
   position: sticky;
-  top: 12px;
-  z-index: 30;
-  margin-bottom: 24px;
+  top: 0;
+  z-index: 60;
+  width: 100%;
   background: var(--bg-deck);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 12px 18px;
-  box-shadow: var(--shadow-sm);
-  transition: background-color 0.25s ease, border-color 0.25s ease;
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-bottom: 1px solid var(--line);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.28s var(--ease-editorial);
+}
+
+.command-deck-scrolled {
+  border-bottom-color: var(--line-strong);
+  box-shadow: 0 10px 30px -18px rgba(16, 15, 13, 0.28);
+}
+
+.command-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 28px 10px;
 }
 
 .command-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 11px;
+  flex-shrink: 0;
 }
 
 .brand-emblem {
-  width: 52px;
-  height: 38px;
+  width: 44px;
+  height: 34px;
   border-radius: 10px;
-  background: #141311;
+  background: #0a090d;
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: 3px 4px;
-  border: 1px solid rgba(224, 107, 80, 0.36);
-  box-shadow: 0 2px 10px rgba(20, 19, 17, 0.24);
+  padding: 2px 4px;
+  border: 1px solid rgba(139, 178, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 3px 12px rgba(24, 16, 48, 0.28);
   flex-shrink: 0;
 }
 
@@ -349,10 +367,11 @@ body {
 .brand-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.55rem;
+  font-size: 1.52rem;
   font-weight: 400;
   letter-spacing: -0.03em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .brand-em {
@@ -363,7 +382,7 @@ body {
 .nav-dock {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 4px;
   border-radius: 999px;
   background: var(--bg-tint);
@@ -377,7 +396,7 @@ body {
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   font-weight: 500;
   padding: 6px 13px;
   border-radius: 999px;
@@ -385,6 +404,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   transition:
     color 0.2s var(--ease-editorial),
     background-color 0.22s var(--ease-editorial),
@@ -428,14 +448,15 @@ body {
   background: var(--bg-card);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 500;
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   transition:
     transform 0.22s var(--ease-editorial),
     box-shadow 0.22s var(--ease-editorial),
@@ -459,6 +480,7 @@ body {
   background: var(--btn-solid-bg);
   border-color: var(--btn-solid-bg);
   color: var(--btn-solid-fg);
+  font-weight: 600;
 }
 
 .cmd-btn-analyze:hover:not(:disabled) {
@@ -475,12 +497,13 @@ body {
 
 .cmd-btn-theme {
   background: var(--bg-tint);
+  border-color: var(--line);
 }
 
 .cmd-btn-danger {
   color: var(--danger);
   border-color: var(--danger-border);
-  background: var(--bg-card);
+  background: transparent;
 }
 
 .cmd-btn-danger:hover:not(:disabled) {
@@ -491,7 +514,7 @@ body {
 .horizon-line {
   height: 1px;
   background: var(--line);
-  margin: 10px 0 9px;
+  margin: 9px 0 8px;
 }
 
 .telemetry-ribbon {
@@ -500,25 +523,25 @@ body {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--ink-2);
 }
 
 .telemetry-left {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex-wrap: wrap;
 }
 
 .hud-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   padding: 2px 10px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
 }
 
@@ -562,13 +585,14 @@ body {
 
 .hud-sep {
   width: 1px;
-  height: 13px;
+  height: 12px;
   background: var(--line-strong);
+  display: inline-block;
 }
 
 .hud-chip {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--ink-2);
   padding: 2px 9px;
   border-radius: 999px;
@@ -579,9 +603,9 @@ body {
 .telemetry-sync {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--ink-2);
 }
 
@@ -2286,7 +2310,11 @@ tbody tr:hover td {
   }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1020px) {
+  .command-bar {
+    flex-wrap: wrap;
+  }
+
   .grid-2,
   .incidents-grid,
   .ai-brief-grid {
@@ -2304,8 +2332,12 @@ tbody tr:hover td {
 }
 
 @media (max-width: 640px) {
-  .app-shell {
-    padding: 12px 14px 48px;
+  .command-inner {
+    padding: 10px 14px;
+  }
+
+  .page-container {
+    padding: 14px 14px 48px;
   }
 
   .grid-kpis {
