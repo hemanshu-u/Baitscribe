@@ -730,4 +730,53 @@ describe("BaitScribe SOC Dashboard", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("toggles Light and Dark theme without localStorage and places topology at top above incident dossiers", async () => {
+    const det = {
+      detection_id: "det-theme-1",
+      created_at_utc: "2026-12-21T16:10:00Z",
+      last_seen_utc: "2026-12-21T16:12:00Z",
+      source_ip: "127.0.0.1",
+      detection_type: "brute_force",
+      severity: "medium",
+      confidence: 0.75,
+      event_count: 3,
+      evidence_event_ids: ["ev-t1"],
+      reason: "3 failed logins in 15m window.",
+      mitre_id: "T1110",
+      mitre_name: "Brute Force",
+      mitre_tactic: "Credential Access",
+      mitre_framework: "MITRE ATT&CK",
+      summary: "Heuristic template summary.",
+      summary_source: "deterministic_template",
+      suppressed: false,
+    };
+
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    vi.stubGlobal("fetch", buildHappyApiMock({ detections: [det] }));
+    const { container } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("The incident")).toBeInTheDocument();
+    });
+
+    // Topology is rendered before the KPI band and incident collection inside .editorial-overview
+    const overview = container.querySelector(".editorial-overview");
+    expect(overview.firstElementChild).toHaveClass("constellation-shell");
+    expect(container.querySelector(".incidents-grid-single")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Brute Force" })).toBeInTheDocument();
+
+    // Default light theme -> switches to dark -> switches back cleanly with zero storage writes
+    const appShell = container.querySelector(".app-shell");
+    expect(appShell).toHaveAttribute("data-theme", "light");
+    const themeBtn = screen.getByRole("button", { name: /Switch to Dark Mode/i });
+    fireEvent.click(themeBtn);
+    expect(appShell).toHaveAttribute("data-theme", "dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+
+    const lightBtn = screen.getByRole("button", { name: /Switch to Light Mode/i });
+    fireEvent.click(lightBtn);
+    expect(appShell).toHaveAttribute("data-theme", "light");
+    expect(setItemSpy).not.toHaveBeenCalled();
+  });
 });

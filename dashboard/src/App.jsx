@@ -39,6 +39,7 @@ function buildDetectionQuery(filters, limit, offset) {
 
 export function App() {
   const [activeTab, setActiveTab] = useState("overview");
+  const [theme, setTheme] = useState("light");
   const [summary, setSummary] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [topIps, setTopIps] = useState([]);
@@ -77,6 +78,12 @@ export function App() {
 
   const inFlightRef = useRef(false);
   const hasDataRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", theme);
+    }
+  }, [theme]);
 
   const loadDetailForDetection = useCallback(async (detOrId) => {
     const detId = typeof detOrId === "string" ? detOrId : detOrId.detection_id;
@@ -274,7 +281,7 @@ export function App() {
   ];
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       <header className="command-deck">
         <div className="command-bar">
           {/* Left: Brand Signature */}
@@ -363,6 +370,39 @@ export function App() {
                 aria-hidden="true"
               />
               <span>{autoPoll ? "Auto-Poll: 5s" : "Auto-Poll: Paused"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="cmd-btn cmd-btn-theme"
+              aria-label={
+                theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+              }
+              aria-pressed={theme === "dark"}
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+            >
+              {theme === "dark" ? (
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.4" />
+                  <path
+                    d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6"
+                    stroke="currentColor"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+              <span>{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
 
             <button

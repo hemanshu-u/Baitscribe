@@ -45,7 +45,7 @@ export function TimelineChart({ buckets }) {
                 x2={width - padRight}
                 y2={y}
                 stroke={
-                  frac === 0 ? "rgba(36, 29, 21, 0.24)" : "rgba(36, 29, 21, 0.09)"
+                  frac === 0 ? "var(--chart-axis)" : "var(--chart-grid)"
                 }
                 strokeDasharray={frac === 0 ? undefined : "3 4"}
               />
@@ -53,7 +53,7 @@ export function TimelineChart({ buckets }) {
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                fill="#605C54"
+                fill="var(--ink-2)"
                 fontSize="11"
                 fontFamily="ui-monospace, Consolas, monospace"
               >
@@ -88,7 +88,7 @@ export function TimelineChart({ buckets }) {
                 width={barW}
                 height={evH}
                 rx="3"
-                fill="#211F1A"
+                fill="var(--chart-ev)"
                 opacity="0.88"
               >
                 <title>{`${timeLabel} UTC — Events: ${bucket.events}`}</title>
@@ -104,7 +104,7 @@ export function TimelineChart({ buckets }) {
                 width={barW}
                 height={detH}
                 rx="3"
-                fill="#B13419"
+                fill="var(--accent)"
                 opacity="0.92"
               >
                 <title>{`${timeLabel} UTC — Detections: ${bucket.detections}`}</title>
@@ -114,7 +114,7 @@ export function TimelineChart({ buckets }) {
                   x={cx}
                   y={height - 10}
                   textAnchor="middle"
-                  fill="#605C54"
+                  fill="var(--ink-2)"
                   fontSize="10.5"
                   fontFamily="ui-monospace, Consolas, monospace"
                 >

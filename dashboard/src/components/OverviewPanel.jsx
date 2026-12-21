@@ -9,12 +9,41 @@ const PORT_HINTS = {
   api: "8081",
 };
 
+const TITLE_ACRONYMS = {
+  sql: "SQL",
+  ssh: "SSH",
+  http: "HTTP",
+  api: "API",
+  ai: "AI",
+  llm: "LLM",
+};
+
+function formatDetectionTitle(rawType) {
+  return String(rawType || "unknown")
+    .split("_")
+    .filter(Boolean)
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (TITLE_ACRONYMS[lower]) return TITLE_ACRONYMS[lower];
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
+function formatShortTime(ts) {
+  const s = String(ts || "");
+  if (s.length >= 16) {
+    return `${s.slice(0, 10)} ${s.slice(11, 16)} UTC`;
+  }
+  return s || "Recent";
+}
+
 function SeverityDonut({ totalDetections, breakdown }) {
   const colors = {
-    critical: "#B13419",
-    high: "#D95D24",
-    medium: "#C89B2B",
-    low: "#4A6FA5",
+    critical: "#C43232",
+    high: "var(--accent)",
+    medium: "#D29B34",
+    low: "#567B9C",
   };
   const order = ["critical", "high", "medium", "low"];
   const r = 42;
@@ -30,7 +59,7 @@ function SeverityDonut({ totalDetections, breakdown }) {
           cy="56"
           r={r}
           fill="none"
-          stroke="rgba(36, 29, 21, 0.1)"
+          stroke="var(--ring-track)"
           strokeWidth="9"
         />
         <circle
@@ -39,7 +68,7 @@ function SeverityDonut({ totalDetections, breakdown }) {
           cy="56"
           r="31"
           fill="none"
-          stroke="rgba(177, 52, 25, 0.22)"
+          stroke="var(--ring-orbit)"
           strokeWidth="1"
           strokeDasharray="4 6"
         />
@@ -119,9 +148,25 @@ export function OverviewPanel({
     return true;
   });
 
+  const visibleCases = filteredCases.slice(0, 6);
+
   return (
     <div className="editorial-overview">
-      {/* Section 1: AutoClip-inspired Giant Display Serif KPI Band */}
+      {/* Section 1 (Top Anchor): Interactive Neural Telemetry Topology & Inspector */}
+      <TopologyConstellation
+        summary={summary}
+        timeline={timeline}
+        topIps={topIps}
+        services={services}
+        attackTypes={attackTypes}
+        detections={detections}
+        alerts={alerts}
+        onSelectIp={onSelectIp}
+        onInspectDetection={onInspectDetection}
+        onOpenTab={onOpenTab}
+      />
+
+      {/* Section 2: AutoClip-inspired Giant Display Serif KPI Band */}
       <section className="ed-numbers-band" aria-label="Overview metrics">
         <div className="ed-band-head">
           <span className="ed-tag mono">Sensor overview · 127.0.0.1</span>
@@ -158,17 +203,19 @@ export function OverviewPanel({
         </div>
       </section>
 
-      {/* Section 2: Direct AutoClip #cases-inspired Incident Collection Gallery */}
+      {/* Section 3: Adaptive Horizontal Incident Dossier Layout */}
       <section className="cases-section" aria-label="Incident collection">
-        <div className="cases-header">
-          <span className="ed-tag mono">Selected detections</span>
-          <h2 className="cases-title">
-            The incident <em className="ed-em">collection.</em>
-          </h2>
-          <p className="cases-lede">
-            Open any detection card to inspect redacted evidence, rule logic, and your
-            5-part AI security learning brief.
-          </p>
+        <div className="cases-header cases-header-split">
+          <div className="cases-header-copy">
+            <span className="ed-tag mono">Selected detections</span>
+            <h2 className="cases-title">
+              The incident <em className="ed-em">collection.</em>
+            </h2>
+            <p className="cases-lede">
+              Open any dossier card to inspect redacted evidence, rule logic, and your
+              5-part AI security learning brief.
+            </p>
+          </div>
 
           <div className="cases-filters" role="group" aria-label="Filter incidents">
             <button
@@ -195,44 +242,60 @@ export function OverviewPanel({
           </div>
         </div>
 
-        {filteredCases.length === 0 ? (
+        {visibleCases.length === 0 ? (
           <div className="state-box">
             No detections match this filter yet — run honeypot probes and click{" "}
             <strong>Run Analysis</strong>.
           </div>
         ) : (
-          <div className="cases-grid">
-            {filteredCases.slice(0, 8).map((det, idx) => (
-              <article key={det.detection_id} className="case-card">
-                <button
-                  type="button"
-                  className="case-frame"
-                  onClick={() => {
-                    if (onInspectDetection) onInspectDetection(det);
-                    if (onOpenTab) onOpenTab("detections");
-                  }}
-                >
-                  <div className="case-art" aria-hidden="true">
-                    <div
-                      className={`case-art-pattern case-tone-${idx % 4}`}
-                    />
-                  </div>
-                  <span className="case-pill-tl mono">
-                    &#9654; {det.event_count} ev
-                  </span>
-                  <div className="case-pill-tr">
+          <div
+            className={
+              visibleCases.length === 1
+                ? "incidents-grid incidents-grid-single"
+                : "incidents-grid"
+            }
+          >
+            {visibleCases.map((det, idx) => (
+              <button
+                key={det.detection_id}
+                type="button"
+                style={{ animationDelay: `${idx * 55}ms` }}
+                className={`incident-card incident-sev-${det.severity || "low"}`}
+                onClick={() => {
+                  if (onInspectDetection) onInspectDetection(det);
+                  if (onOpenTab) onOpenTab("detections");
+                }}
+              >
+                <div className="incident-card-top">
+                  <div className="incident-badges">
                     <SeverityBadge severity={det.severity} />
+                    <span className="mitre-id-tag mono">{det.mitre_id}</span>
                   </div>
-                  <strong className="case-overlay-title">
-                    {det.detection_type}
-                  </strong>
-                </button>
-                <p className="case-caption">{det.mitre_name || det.reason}</p>
-                <small className="case-meta mono">
-                  {det.mitre_id} &middot; score{" "}
-                  {Number(det.confidence).toFixed(2)} &middot; {det.source_ip}
-                </small>
-              </article>
+                  <span className="incident-count-chip mono">
+                    <span className="incident-pulse-dot" aria-hidden="true" />
+                    {det.event_count} ev &middot; {det.source_ip}
+                  </span>
+                </div>
+
+                <div className="incident-card-body">
+                  <h3 className="incident-title">
+                    {formatDetectionTitle(det.detection_type)}
+                  </h3>
+                  <p className="incident-reason">
+                    {det.reason || det.mitre_name || det.summary}
+                  </p>
+                </div>
+
+                <div className="incident-card-foot mono">
+                  <span className="incident-foot-meta">
+                    score {Number(det.confidence).toFixed(2)} (not prob.) &middot;{" "}
+                    {formatShortTime(det.last_seen_utc || det.created_at_utc)}
+                  </span>
+                  <span className="incident-cta">
+                    Inspect dossier <span aria-hidden="true">&rarr;</span>
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
         )}
@@ -248,21 +311,7 @@ export function OverviewPanel({
         </div>
       </section>
 
-      {/* Section 3: Intentional Dark Anchor Showcase (Interactive Sensor Topology) */}
-      <TopologyConstellation
-        summary={summary}
-        timeline={timeline}
-        topIps={topIps}
-        services={services}
-        attackTypes={attackTypes}
-        detections={detections}
-        alerts={alerts}
-        onSelectIp={onSelectIp}
-        onInspectDetection={onInspectDetection}
-        onOpenTab={onOpenTab}
-      />
-
-      {/* Section 4: Crisp Companion White Paper Analytics Cards */}
+      {/* Section 4: Analytics Companion Cards */}
       <div className="ed-analytics-top">
         <section className="panel paper-card">
           <div className="panel-header paper-hdr">
