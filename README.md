@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/baitscribe-logo.png" alt="BaitScribe Logo" height="96" />
+  <img src="assets/baitscribe-logo.png" alt="BaitScribe Logo" height="104" />
   &nbsp;&nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/baitscribe-wordmark-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/baitscribe-wordmark-light.svg" />
-    <img src="assets/baitscribe-wordmark-light.svg" alt="BaitScribe" height="96" />
+    <img src="assets/baitscribe-wordmark-light.svg" alt="BaitScribe" height="104" />
   </picture>
 </p>
 
