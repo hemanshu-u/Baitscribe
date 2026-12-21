@@ -294,7 +294,7 @@ body {
 .page-container {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 22px 28px 68px;
+  padding: 14px 28px 58px;
 }
 
 .main-stage {
@@ -326,7 +326,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
   font-size: 0.72rem;
   color: var(--ink-2);
@@ -451,32 +451,32 @@ body {
   background: var(--danger-soft);
 }
 
-/* Row 2: Masthead Hero Brand + Primary Action Cluster */
-.masthead-hero {
+/* Row 2: Unified Single-Line Brand + Underline Rail + Action Controls */
+.masthead-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 18px 0 14px;
+  gap: 14px;
+  padding-top: 4px;
   flex-wrap: wrap;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
 .brand-emblem {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
   background: var(--brand-badge-bg);
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--brand-badge-bd);
   box-shadow: var(--brand-badge-shadow);
   flex-shrink: 0;
@@ -493,17 +493,17 @@ body {
 .brand-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .brand-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.9rem;
+  font-size: 1.56rem;
   font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .brand-em {
@@ -511,17 +511,11 @@ body {
   color: var(--accent);
 }
 
-.brand-tagline {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--ink-2);
-}
-
 .command-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 7px;
+  flex-shrink: 0;
 }
 
 .cmd-btn {
@@ -530,10 +524,10 @@ body {
   background: var(--bg-card);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.81rem;
+  font-size: 0.78rem;
   font-weight: 500;
-  padding: 7px 14px;
-  border-radius: 10px;
+  padding: 6px 12px;
+  border-radius: 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -577,11 +571,11 @@ body {
   color: var(--ok);
 }
 
-/* Row 3: Architectural Underline Navigation Rail */
+/* Underline Editorial Navigation Rail (Aligned Directly inside Masthead Main) */
 .nav-rail {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -597,13 +591,13 @@ body {
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 0.88rem;
+  font-size: 0.83rem;
   font-weight: 500;
-  padding: 10px 2px 12px;
+  padding: 12px 2px 13px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   white-space: nowrap;
   transition: color 0.2s var(--ease-editorial);
 }

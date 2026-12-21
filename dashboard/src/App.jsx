@@ -354,27 +354,45 @@ export function App() {
             </div>
           </div>
 
-          {/* Row 2: Architectural Masthead Brand + Primary Operations */}
-          <div className="masthead-hero">
+          {/* Row 2: Single-Line Masthead Brand + Underline Nav Rail + Primary Actions */}
+          <div className="masthead-main">
             <div className="brand">
               <div className="brand-emblem">
                 <img
                   src={baitscribeLogo}
                   alt="BaitScribe logo"
                   className="brand-logo-img"
-                  width={46}
-                  height={46}
+                  width={36}
+                  height={36}
                 />
               </div>
               <div className="brand-copy">
                 <h1 className="brand-title">
                   BaitScribe <em className="brand-em">soc.</em>
                 </h1>
-                <p className="brand-tagline">
-                  Loopback honeypot telemetry &amp; MITRE incident workbench
-                </p>
               </div>
             </div>
+
+            <nav className="nav-rail" role="tablist" aria-label="SOC console views">
+              {navTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`rail-tab ${activeTab === tab.id ? "rail-tab-active" : ""}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && (
+                    <>
+                      {" "}
+                      <span className="rail-count mono">({tab.count})</span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </nav>
 
             <div className="command-actions">
               <button
@@ -424,28 +442,6 @@ export function App() {
               </button>
             </div>
           </div>
-
-          {/* Row 3: Underline Editorial Navigation Rail */}
-          <nav className="nav-rail" role="tablist" aria-label="SOC console views">
-            {navTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                className={`rail-tab ${activeTab === tab.id ? "rail-tab-active" : ""}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <>
-                    {" "}
-                    <span className="rail-count mono">({tab.count})</span>
-                  </>
-                )}
-              </button>
-            ))}
-          </nav>
         </div>
       </header>
 
