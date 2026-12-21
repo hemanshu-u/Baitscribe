@@ -645,7 +645,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(305px, 1fr);
   gap: 18px;
-  align-items: stretch;
+  align-items: start;
   animation: edFadeUp 0.5s var(--ease-editorial) both;
 }
 
