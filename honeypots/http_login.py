@@ -43,91 +43,174 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
 <style>
   :root {{
     color-scheme: dark;
-    --bg: #04090c;
-    --card: rgba(11, 24, 29, 0.88);
-    --border: rgba(45, 212, 191, 0.25);
-    --accent: #2dd4bf;
+    --bg: #0f0e0c;
+    --card: rgba(23, 21, 18, 0.94);
+    --field: #11100e;
+    --border: #2a2621;
+    --border-strong: #3b362e;
+    --ink: #faf6ea;
+    --muted: #aea79b;
+    --accent: #e06b50;
+    --accent-hover: #ed8168;
+    --mint: #b3fce9;
     --gold: #e5cf93;
-    --text: #ecfeff;
-    --muted: #8fb3be;
-    --danger: #fb7185;
+    --ok: #5fd19b;
+    --danger-bg: rgba(220, 56, 56, 0.16);
+    --danger-bd: rgba(252, 165, 165, 0.42);
+    --danger-fg: #fca5a5;
   }}
   * {{ box-sizing: border-box; }}
-  *::-webkit-scrollbar {{ width: 5px; height: 5px; }}
-  *::-webkit-scrollbar-track {{ background: #04090c; }}
-  *::-webkit-scrollbar-thumb {{ background: rgba(45, 212, 191, 0.32); border-radius: 999px; }}
-  *::-webkit-scrollbar-thumb:hover {{ background: rgba(229, 207, 147, 0.72); }}
-  *::-webkit-scrollbar-button, *::-webkit-scrollbar-corner {{ display: none; background: #04090c; }}
-  @supports (-moz-appearance: none) {{
-    * {{ scrollbar-width: thin; scrollbar-color: rgba(45, 212, 191, 0.35) #04090c; }}
-  }}
+  *::-webkit-scrollbar {{ width: 6px; height: 6px; }}
+  *::-webkit-scrollbar-track {{ background: #171512; }}
+  *::-webkit-scrollbar-thumb {{ background: #3b362e; border-radius: 999px; }}
+  *::-webkit-scrollbar-thumb:hover {{ background: var(--accent); }}
   body {{
     margin: 0;
     min-height: 100vh;
     display: grid;
     place-items: center;
     padding: 20px;
+    position: relative;
+    overflow-x: hidden;
     background-color: var(--bg);
     background-image:
-      radial-gradient(circle at 22% 28%, rgba(20, 184, 166, 0.2), transparent 50%),
-      radial-gradient(circle at 78% 76%, rgba(99, 102, 241, 0.14), transparent 48%),
-      linear-gradient(rgba(45, 212, 191, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(45, 212, 191, 0.04) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
-    color: var(--text);
+      radial-gradient(ellipse 68% 48% at 18% 22%, rgba(224, 107, 80, 0.13), transparent 56%),
+      radial-gradient(ellipse 62% 52% at 84% 78%, rgba(179, 252, 233, 0.08), transparent 54%),
+      linear-gradient(rgba(229, 207, 147, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(229, 207, 147, 0.045) 1px, transparent 1px),
+      linear-gradient(rgba(179, 252, 233, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(179, 252, 233, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 140px 140px, 140px 140px, 28px 28px, 28px 28px;
+    color: var(--ink);
     font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }}
+  body::before {{
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(179, 252, 233, 0.03) 50%,
+      transparent 100%
+    );
+    height: 160px;
+    animation: gridScan 9s linear infinite;
+  }}
+  @keyframes gridScan {{
+    0% {{ transform: translateY(-180px); }}
+    100% {{ transform: translateY(105vh); }}
+  }}
+  @keyframes pulseDot {{
+    0%, 100% {{ opacity: 1; box-shadow: 0 0 0 3px rgba(95, 209, 155, 0.18); }}
+    50% {{ opacity: 0.55; box-shadow: 0 0 0 5px rgba(95, 209, 155, 0.06); }}
+  }}
   .portal-card {{
-    width: min(440px, 100%);
+    position: relative;
+    width: min(452px, 100%);
     background: var(--card);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border);
-    border-top: 2px solid var(--gold);
-    border-radius: 16px;
-    padding: 30px 28px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(45, 212, 191, 0.08);
+    border-top: 2px solid var(--accent);
+    border-radius: 18px;
+    padding: 28px 28px 24px;
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(250, 246, 234, 0.03),
+      inset 0 1px 0 rgba(250, 246, 234, 0.06);
+  }}
+  .portal-card::before,
+  .portal-card::after {{
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+  }}
+  .portal-card::before {{
+    top: 9px;
+    left: 9px;
+    border-top: 1.5px solid rgba(179, 252, 233, 0.36);
+    border-left: 1.5px solid rgba(179, 252, 233, 0.36);
+    border-radius: 4px 0 0 0;
+  }}
+  .portal-card::after {{
+    bottom: 9px;
+    right: 9px;
+    border-bottom: 1.5px solid rgba(229, 207, 147, 0.36);
+    border-right: 1.5px solid rgba(229, 207, 147, 0.36);
+    border-radius: 0 0 4px 0;
+  }}
+  .gateway-top {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
   }}
   .badge {{
-    display: inline-block;
-    padding: 3px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
     border-radius: 999px;
-    font-size: 0.72rem;
-    letter-spacing: 0.1em;
+    font-size: 0.69rem;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--accent);
-    border: 1px solid rgba(45, 212, 191, 0.35);
-    background: rgba(45, 212, 191, 0.09);
+    color: var(--mint);
+    border: 1px solid rgba(179, 252, 233, 0.28);
+    background: rgba(179, 252, 233, 0.08);
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    margin-bottom: 12px;
+  }}
+  .badge-dot {{
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+    animation: pulseDot 2.4s ease-in-out infinite;
+  }}
+  .sec-tag {{
+    font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.68rem;
+    color: var(--gold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }}
   h1 {{
     margin: 0 0 6px;
     font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-    font-size: 2rem;
+    font-size: 2.05rem;
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    color: var(--ink);
   }}
   .subtitle {{
-    margin: 0 0 20px;
+    margin: 0 0 18px;
     font-size: 0.86rem;
+    line-height: 1.48;
     color: var(--muted);
   }}
   .error-banner {{
     margin: 0 0 16px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: rgba(244, 63, 94, 0.14);
-    border: 1px solid rgba(251, 113, 133, 0.55);
-    color: #fecdd3;
-    font-size: 0.88rem;
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-bd);
+    color: var(--danger-fg);
+    font-size: 0.86rem;
   }}
   .attempts-banner {{
     margin: 0 0 16px;
     padding: 9px 12px;
     border-radius: 10px;
-    background: rgba(45, 212, 191, 0.08);
-    border: 1px solid rgba(45, 212, 191, 0.35);
-    color: #ccfbf1;
-    font-size: 0.84rem;
+    background: rgba(229, 207, 147, 0.08);
+    border: 1px solid rgba(229, 207, 147, 0.3);
+    color: #f3dc99;
+    font-size: 0.81rem;
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }}
   form {{
@@ -139,7 +222,8 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-size: 0.82rem;
+    font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
@@ -147,47 +231,67 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
   input {{
     width: 100%;
     padding: 10px 12px;
-    border-radius: 9px;
-    border: 1px solid rgba(143, 179, 190, 0.28);
-    background: rgba(4, 10, 14, 0.85);
-    color: var(--text);
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--field);
+    color: var(--ink);
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.94rem;
+    font-size: 0.92rem;
     outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }}
   input:focus {{
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
+    box-shadow: 0 0 0 3px rgba(224, 107, 80, 0.22);
   }}
   button {{
     margin-top: 6px;
     padding: 11px 16px;
-    border-radius: 9px;
-    border: 1px solid rgba(45, 212, 191, 0.55);
-    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
-    color: #ffffff;
+    border-radius: 10px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #141311;
     font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 600;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   }}
   button:hover {{
-    background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
-    border-color: var(--gold);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 24px -10px rgba(224, 107, 80, 0.55);
   }}
   .foot {{
     margin-top: 18px;
-    font-size: 0.75rem;
-    color: #6b8e9b;
-    text-align: center;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+    color: var(--muted);
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }}
+  .foot-lock {{
+    color: var(--mint);
+  }}
+  @media (prefers-reduced-motion: reduce) {{
+    body::before, .badge-dot {{ animation: none; }}
+    button {{ transition: none; }}
   }}
 </style>
 </head>
 <body>
   <main class="portal-card">
-    <div class="badge">BAITSCRIBE // IDENTITY GATEWAY</div>
+    <div class="gateway-top">
+      <div class="badge"><span class="badge-dot" aria-hidden="true"></span>BAITSCRIBE // IDENTITY GATEWAY</div>
+      <span class="sec-tag">AUTH &middot; GUARDED</span>
+    </div>
     <h1>{heading}</h1>
     <p class="subtitle">Authorized infrastructure operators only. Access events are monitored.</p>
     {error_block}
@@ -197,7 +301,10 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
       <label>Password <input type="password" name="password" autocomplete="off" /></label>
       <button type="submit">Sign In</button>
     </form>
-    <div class="foot">NODE: 127.0.0.1 // TLS-SIMULATED PORTAL</div>
+    <div class="foot">
+      <span>NODE: 127.0.0.1</span>
+      <span class="foot-lock">TLS-SIMULATED // MONITORED</span>
+    </div>
   </main>
 </body>
 </html>
@@ -438,7 +545,7 @@ def create_http_login_app(
     async def post_login(request: Request) -> Response:
         return await _handle_login_post(
             request,
-            title="SentinelCloud Login",
+            title="BaitScribe Login",
             heading="Cloud Control Panel Login",
             action="/login",
             event_type="http_login_attempt",
