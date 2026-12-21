@@ -5,7 +5,16 @@
 <h1 align="center">BaitScribe</h1>
 
 <p align="center">
-  <strong>A lightweight, local-first honeypot trap, telemetry collector, explainable incident analyzer, and educational AI SOC console built for authorized labs on <code>127.0.0.1</code>.</strong>
+  <strong>Local-First Honeypot Trap, MITRE-Mapped Threat Analyzer &amp; Educational AI SOC Console</strong>
+</p>
+
+<p align="center">
+  <code>Python 3.14</code> &bull;
+  <code>FastAPI</code> &bull;
+  <code>SQLite FTS5</code> &bull;
+  <code>React 19 + Vite 8</code> &bull;
+  <code>127.0.0.1 Loopback Only</code> &bull;
+  <code>MIT License</code>
 </p>
 
 <p align="center">
@@ -18,39 +27,55 @@
 
 > **Safety & Ethics Notice:** BaitScribe binds strictly to `127.0.0.1`, uses dummy decoy credentials only, never executes or fetches attacker input, redacts secrets before writing disk logs, enforces strict Content Security Policy + loopback origin/CSRF headers, and commits zero secrets or databases.
 
-> **New to BaitScribe?** Read the step-by-step **[New User Guide](docs/user_guide.md)** to set up, send safe test probes, and explore the dashboard in minutes.
+> **New to BaitScribe?** Start with the step-by-step **[New User Guide](docs/user_guide.md)** to launch the lab, trigger safe probes, and explore the dashboard in minutes.
 
 ---
 
-## The Problem
+## Why BaitScribe?
 
-Cloud and self-hosted infrastructure is constantly probed by automated SSH credential stuffing, HTTP `.env`/admin scanners, SQL/command injection payloads, cloud metadata SSRF requests, and even adversarial text trying to fool AI log analyzers ("prompt injection"). Heavyweight honeypot stacks often require Docker clusters, Elasticsearch/OpenSearch, MinIO, and multiple GBs of extra RAM, making them impractical for lightweight laptops or rapid security demos.
+Cloud and self-hosted infrastructure faces constant automated SSH password sprays, `.env`/admin path scans, SQL/command injection payloads, cloud metadata (`169.254.169.254`) SSRF probes, and prompt-injection payloads targeting AI analyzers. Enterprise honeypot stacks often require Docker clusters, OpenSearch, and MinIO — making them heavy for everyday laptops, student labs, or live demos.
 
-**BaitScribe** solves this with a single Python + SQLite + React/Vite stack running comfortably in ~8 GB RAM with zero external cloud dependencies.
+**BaitScribe** delivers a complete, safe detection-to-explanation pipeline inside a single lightweight Python + SQLite + React stack (~8 GB RAM friendly, zero external infrastructure required).
 
 ---
 
-## Features
+## Platform Features
 
-- **Three Loopback Honeypots (`honeypots/`):**
-  - **SSH Honeypot (`asyncssh` on `127.0.0.1:2222`)**: Decoy `OpenSSH_8.9p1` banner, dummy-account-only login, Cowrie-style event metadata, hardcoded Linux shell replies (`whoami`, `id`, `pwd`, `ls`, `uname -a`, `cat /etc/passwd`), and offline `wget`/`curl` capture without touching the OS shell or network.
-  - **HTTP Fake Login Portal (`127.0.0.1:8080`)**: Always-failing traps on `/`, `/login`, `/admin`, `/wp-login.php` with a live failed-attempt countdown (`3 attempts left before security lockout` → `0 attempts left`), decoy `/.env`, and catch-all scanner capture.
-  - **Fake Cloud API (`127.0.0.1:8081`)**: `/api/v1/auth`, `/api/v1/users`, size-limited `/api/v1/upload` (hashes & discards bytes immediately), and decoy `/latest/meta-data/` trap.
-- **Secret Redaction & FTS5 Collector (`collector/`, `storage/`):**
-  - Two-pass scrubbing across SSH commands, URLs (`user:pass@`, path tokens), query strings, HTTP headers, and nested JSON payloads. Passwords/tokens are stored only as length + SHA-256 hashes.
-  - Restart- and log-rotation-safe collector persisting validated `SentinelEvent` rows into SQLite + FTS5 (`storage/sentinelcloud.db`).
-- **Explainable Rule Detection, MITRE ATT&CK / ATLAS & Guarded AI Summaries (`ai_service/`):**
-  - Detects `brute_force` (`T1110`, configurable default `3` failed attempts within `15m`), `credential_stuffing` (`T1110.004`), `scanning` (`T1595`), `sql_injection` (`T1190`, including form-encoded login fields), `command_injection` (`T1059`), `path_traversal` (`T1083`), `metadata_probing` (`T1552.005`), `download_attempt` (`T1105`), `suspicious_upload` (`T1105`), and indirect `prompt_injection` (`AML.T0051.001`).
-  - Uses deterministic templates by default; optional localhost-only Ollama or **optional BYOK (Bring Your Own Key) cloud summaries** in **AI Settings** support strictly 6 official providers (**Anthropic**, **OpenAI**, **DeepSeek**, **NVIDIA**, **KIMI**, **Gemini**). Endpoints are locked in code, keys stay in backend RAM only (never disk/DB/logs/errors/browser storage), per-provider consent is required before any contact, IPs are masked (`[MASKED_IP]`), and no provider can alter severity, type, confidence, or MITRE IDs.
-   - Clicking **Generate AI Summary** inside a detection reveals a structured 5-part **AI Security Brief & Learning Breakdown** (*What Happened*, *Why It Triggered*, *Root Cause & Real-World Risk*, *How To Prevent It*, and *Key Security Learning Note*) validated against injection/XSS before persisting in SQLite.
-- **Reporting, Prioritized Alerts & Visible Rate Limiting:**
-  - Escaped incident reports in **JSON**, **Markdown**, and sandboxed **HTML** downloads (no PDF).
-  - Deduplicated high/critical alerts prioritizing `critical` & standout `prompt_injection` (`AML.T0051.001`) while preserving normal per-IP rate limiting (`5` alerts / `15m`) — explicitly recording held-back detections in `rate_limited_detections` rather than dropping them silently.
-  - Append-only analyst feedback (`true_positive`, `false_positive`, `reclassified`) and narrow, reversible suppressions.
-- **SOC Command Dashboard (`dashboard/`):**
-  - Dark-theme React 19 + Vite 8 console served directly from FastAPI (`http://127.0.0.1:8000/`) with Overview metrics, timeline, filtered/paginated Detections (+ optional **Generate AI Summary**), Report downloads, Alerts drawer + visible Rate-Limited section, Feedback/Suppressions, guided **AI Settings** BYOK setup, Safe Demo Reset (`RESET_DEMO_DATA`), and strict CSP + inert text XSS rendering.
-- **Safe Attack Simulation & Before/After Evaluator (`tests/attack_simulation/`):**
-  - Per-scenario isolated `127.0.0.1` test runner measuring TP/FN/FP, precision, recall, and event-to-alert latency across baseline, unseen holdout, and tricky benign scenarios, plus a `<2-minute` live demo wave (`demo_live.py`).
+| Layer | Module | Capabilities | Security & Safety Controls |
+|---|---|---|---|
+| **Trap Layer** | `honeypots/` | Simulated SSH server, HTTP login portal (`3 attempts left` lockout countdown), and Fake Cloud API capturing credentials, headers, scans, uploads, and injection payloads. | Strictly `127.0.0.1` high ports; hardcoded replies only; zero OS shell execution or outbound fetches; uploads hashed &amp; discarded immediately. |
+| **Scrubbing & Ingestion** | `collector/` | Incremental log tailer surviving restarts and log rotations with two-pass redaction across CLI commands, URLs, headers, query strings, and JSON bodies. | Passwords &amp; tokens stored only as `len` + `SHA-256`; malformed JSON lines skipped cleanly without crashing. |
+| **Storage & Search** | `storage/` | Parameterized SQLite database (`storage/sentinelcloud.db`) with `WAL` mode, indexed tables, and **FTS5** full-text search across redacted inputs. | Zero SQL string interpolation; queries sanitized against FTS5/SQL injection; runtime `.db*` and `logs/` files gitignored. |
+| **Rule Engine & MITRE** | `ai_service/` | Continuous episode clustering &amp; 10 deterministic rules (`T1110`, `T1110.004`, `T1595`, `T1190`, `T1059`, `T1083`, `T1552.005`, `T1105`, `AML.T0051.001`) plus HTML-form &amp; Windows traversal normalization. | Explains exact triggers via auditable evidence IDs and labeled **`heuristic_score`** (`0.05`–`0.99`, explicitly not a probability). |
+| **AI Learning Brief (BYOK / Offline)** | `ai_service/` | Deterministic templates by default, optional local Ollama, or optional **BYOK Cloud AI** generating a **5-part AI Security Brief &amp; Learning Breakdown** (*What Happened*, *Why It Triggered*, *Root Cause &amp; Risk*, *Prevention*, *Key Takeaway*). | Off by default; keys stay in **backend RAM only**; per-provider consent required; `[MASKED_IP]` + `<UNTRUSTED_EVIDENCE_DATA>` fences (`12s` timeout, `512` token cap, `10/min` limit, fallback on unsafe output). |
+| **Prioritized Alerts & Reports** | `ai_service/` | Deduplicates alerts with `critical` + standout `prompt_injection` prioritization, visible `rate_limited_detections` tracking, append-only analyst feedback, narrow suppressions, and JSON/Markdown/HTML reports. | `5` alerts/`15m` per-IP budget; throttled detections remain visible in UI; HTML reports download strictly as `sandbox`-CSP attachments. |
+| **SOC Command Console** | `dashboard/` | Dark React 19 + Vite 8 UI featuring **Overview** metrics &amp; topology graph, filtered **Detections**, **AI Security Brief**, **Alerts** drawer, **Feedback/Suppressions**, **AI Settings**, and **Reset Demo**. | Renders all attacker fields as inert text (`0` `dangerouslySetInnerHTML`); validates `Host`, `Origin`, `X-Sentinel-Request: 1`, and strict CSP (`script-src 'self'`). |
+| **Evaluation Harness** | `tests/attack_simulation/` | Per-scenario isolated `127.0.0.1` simulator measuring precision, recall, benign false alarms, and event-to-alert latency, plus an under-2-minute live demo wave. | Refuses any non-loopback target host; runs in temporary isolated DBs without touching demo state. |
+
+---
+
+## Trapped Honeypot Services (`127.0.0.1` Only)
+
+| Service | Default Endpoint | Simulated Endpoints &amp; Commands | Decoy &amp; Logging Behavior |
+|---|---|---|---|
+| **SSH Honeypot** | `127.0.0.1:2222` | Fake `OpenSSH_8.9p1` banner; decoy logins; hardcoded `whoami`, `id`, `pwd`, `ls`, `uname -a`, `cat /etc/passwd`, offline `wget`/`curl`. | Ephemeral memory-only host key; Cowrie-style metadata; refuses real shells &amp; outbound downloads. |
+| **HTTP Login Portal** | `127.0.0.1:8080` | `/`, `/login`, `/admin`, `/wp-login.php`, decoy `/.env`, catch-all path scanner capture. | Always rejects sign-in (`401`); displays live failed-attempt countdown (`3 attempts left` &rarr; `0 attempts left`); hashes passwords immediately. |
+| **Fake Cloud API** | `127.0.0.1:8081` | `/api/v1/auth`, `/api/v1/users`, `/api/v1/upload`, `/latest/meta-data/` IMDS trap. | Records SQLi, CMDi, traversal, metadata SSRF probes; enforces `256 KB` upload cap, computes SHA-256 + filename, discards body bytes. |
+
+---
+
+## Supported AI Providers (`AI Settings` — Optional BYOK)
+
+Keys are optional and kept **strictly in backend process memory** — never persisted to SQLite, logs, reports, URLs, Git, or browser storage. Users cannot edit endpoints (`https://` URLs are locked in code).
+
+| Provider | Accepted Key Prefix(es) | Code-Locked Endpoint(s) | Auth Header / Notes | Verification Status |
+|---|---|---|---|---|
+| **Google Gemini** | `AIza`, `AQ.` | `generativelanguage.googleapis.com/v1beta/models` | `x-goog-api-key` header (never `?key=` URL); non-text TTS/image/embedding models filtered cleanly | **Verified live** (`Fetch Models` + guarded `byok_gemini` brief) &amp; mocked |
+| **NVIDIA (NIM)** | `nvapi-` | `integrate.api.nvidia.com/v1/...` | `Bearer` token; works with free `build.nvidia.com` developer keys | **Live model discovery verified** &amp; mocked *(heavy cold-start models adhere to `12s` timeout)* |
+| **Anthropic** | `sk-ant-` | `api.anthropic.com/v1/...` | `x-api-key` + `anthropic-version: 2023-06-01` | **Tested with HTTP mocks** *(pending live key)* |
+| **OpenAI** | `sk-proj-`, `sk-svcacct-`, `sk-admin-`, `sk-None-` | `api.openai.com/v1/...` | `Bearer` token; reasoning models use `max_completion_tokens`; bare `sk-` prompts manual choice | **Tested with HTTP mocks** *(pending live key)* |
+| **DeepSeek** | Shares `sk-` | `api.deepseek.com/models`, `.../chat/completions` | Ambiguous `sk-` selector requires explicit manual selection (never probes across providers) | **Tested with HTTP mocks** *(pending live key)* |
+| **KIMI (Moonshot)** | `sk-kimi-`, `sk-` | Fixed `global` (`moonshot.ai`), `china` (`moonshot.cn`), or `coding` (`kimi.com/coding`) | `Bearer` token across fixed regional/coding tiers | **Tested with HTTP mocks** *(pending live key)* |
 
 ---
 
@@ -58,7 +83,7 @@ Cloud and self-hosted infrastructure is constantly probed by automated SSH crede
 
 ```mermaid
 flowchart LR
-    T["Simulated / Local Traffic (127.0.0.1 Only)"] --> SSH["SSH Honeypot (127.0.0.1:2222)"]
+    T["Local Lab Traffic (127.0.0.1 Only)"] --> SSH["SSH Honeypot (127.0.0.1:2222)"]
     T --> HTTP["HTTP Fake Login (127.0.0.1:8080)"]
     T --> API["Fake Cloud API (127.0.0.1:8081)"]
 
@@ -71,92 +96,82 @@ flowchart LR
     COL --> DB["SQLite + FTS5 (storage/sentinelcloud.db)"]
 
     DB --> DET["RuleDetector + Feature Extractor"]
-    DET --> SUM["Deterministic Template / Optional Guarded Ollama"]
+    DET --> SUM["Deterministic Brief / Guarded AI"]
     SUM --> ALT["AlertManager (Priority Sort + Visible Rate-Limit Queue)"]
     DB --> FAST["FastAPI SOC API & Static Dashboard (127.0.0.1:8000)"]
     ALT --> FAST
-    FAST -->|"Optional BYOK (RAM Key + Consent + IP Masked)"| BYOK["6 Official HTTPS Providers (Anthropic / OpenAI / DeepSeek / NVIDIA / KIMI / Gemini)"]
+    FAST -->|"Optional BYOK (RAM Key + Consent + IP Masked)"| BYOK["6 Official HTTPS Providers"]
     FAST --> UI["React + Vite Dark SOC Console (CSP & Loopback CSRF)"]
 ```
 
 ---
 
-## Packaging & Environment Status
+## Quick Setup (Windows PowerShell)
 
-- **Windows Setup & Start Scripts (Primary Supported Path):** Uses Python `3.14.6` (`.venv` pinned `requirements.txt`) and Node.js `v26.3.0` (`dashboard/package-lock.json` via `npm ci`). Verified with **94 backend tests (`pytest`)**, **9 frontend tests (`vitest`)**, and a clean Vite production build.
-- **Docker Status:** Not included (`bind_host == "127.0.0.1"` enforcement intentionally stays loopback-only rather than relaxing to `0.0.0.0` for bridge networking). Containerized deployment is **untested**.
-- **Ollama Status:** Disabled by default (`ollama_enabled = false`); guarded LLM parsing was verified via mocked callers, while live local Ollama daemon execution is **untested**.
+**Verified environment:** Python `3.14.6`, Node.js `v26.3.0`, Windows PowerShell.
 
----
-
-## Clean Setup (Windows PowerShell)
-
-**Option A — One-command setup & start:**
+**Option A — One-command setup & launch:**
 ```powershell
 .\setup_windows.ps1
 .\start_windows.ps1
 ```
 
-**Option B — Manual step-by-step setup (verified in a fresh clean folder):**
+**Option B — Manual setup & test verification:**
 ```powershell
-# 1. Create and populate Python virtual environment
+# 1. Create virtual environment and install pinned Python dependencies
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 2. Install pinned frontend packages cleanly and build dashboard/dist/
+# 2. Install pinned dashboard packages, run frontend tests, and build static UI
 Push-Location dashboard
 npm ci
 npm test
 npm run build
 Pop-Location
 
-# 3. Run all automated backend tests
+# 3. Run full backend test suite (94 tests)
 .\.venv\Scripts\python.exe -m pytest -v
 
-# 4. Start honeypots, continuous collector, and SOC Dashboard (127.0.0.1 only)
+# 4. Launch honeypots, continuous collector, and SOC Console on 127.0.0.1:8000
 .\.venv\Scripts\python.exe start_sentinelcloud.py
 ```
 
-*(Optional Vite hot-reload dev mode during UI development: `.\start_windows.ps1 -Dev`, served at `http://127.0.0.1:5173/`.)*
+*(For frontend hot-reload during development, run `.\start_windows.ps1 -Dev` and open `http://127.0.0.1:5173/`.)*
 
 ---
 
-## Usage
+## Usage & Verification Commands
 
-1. **Open SOC Dashboard:** `http://127.0.0.1:8000/`
-2. **Run `<2-Minute` Live Demo Wave** (in a second PowerShell window while `start_sentinelcloud.py` is running):
-   ```powershell
-   .\.venv\Scripts\python.exe -m tests.attack_simulation.demo_live
-   ```
-   *(Or run self-contained on ephemeral ports: `.\.venv\Scripts\python.exe -m tests.attack_simulation.demo_live --self-contained --ssh-port 22230 --http-port 18280 --api-port 18281 --soc-api-port 18200`)*
-3. **Run Full Attack Simulation & Precision/Recall Evaluation** (isolated temp DBs/logs; demo DB untouched):
-   ```powershell
-   .\.venv\Scripts\python.exe -m tests.attack_simulation.run_evaluation
-   ```
-   Outputs Markdown & JSON reports into `sample_reports/evaluation_report.md` and `sample_reports/evaluation_report.json` while keeping the original `evaluation_before_baseline.*` unchanged.
-4. **Run the 10-Case Unseen Holdout Check:**
-   ```powershell
-   .\.venv\Scripts\python.exe -m tests.attack_simulation.my_unseen_10
-   ```
-5. **Optional BYOK Cloud Summaries (`AI Settings` tab in Dashboard):**
-   - Open **AI Settings**, paste an API key (masked input — keys stay in backend RAM only and must be pasted again after restart), confirm or correct the detected provider, check the explicit per-provider cost/data consent box, click **Fetch Models** (or type a model ID manually), click **Test Connection** (sends no incident data), and **Save AI Settings**. Then inspect any detection in **Detections** and click **Generate AI Summary** to open the structured **AI Security Brief & Learning Breakdown**, or click **Remove Key** at any time to return to template-only mode.
-6. **Documentation & Sample Artifacts (Dummy Data Only):**
-   - **[New User Guide](docs/user_guide.md)** *(Start here for step-by-step usage)*
-   - [sample_logs/demo_events_sample.jsonl](sample_logs/demo_events_sample.jsonl)
-   - [sample_reports/sample_incident_report.md](sample_reports/sample_incident_report.md) & [sample_reports/sample_incident_report.json](sample_reports/sample_incident_report.json)
-   - [docs/design_document.md](docs/design_document.md)
-   - [docs/security_ethics.md](docs/security_ethics.md)
-   - [docs/demo_script.md](docs/demo_script.md)
-   - [docs/judge_questions.md](docs/judge_questions.md)
+| Task | Command / URL | Notes |
+|---|---|---|
+| **Open SOC Console** | `http://127.0.0.1:8000/` | Loopback UI served with strict CSP &amp; CSRF guards |
+| **Test Fake Login Portal** | `http://127.0.0.1:8080/login` | Shows live `3 attempts left` countdown; 3 failed logins trigger `brute_force` |
+| **Run `<2-Min>` Live Demo Wave** | `.\.venv\Scripts\python.exe -m tests.attack_simulation.demo_live` | Fires 7 harmless attack types cleanly *(add `--self-contained` for isolated ports)* |
+| **Run Precision / Recall Eval** | `.\.venv\Scripts\python.exe -m tests.attack_simulation.run_evaluation` | Writes Markdown &amp; JSON results in `sample_reports/`; leaves demo DB untouched |
+| **Run Unseen Holdout Suite** | `.\.venv\Scripts\python.exe -m tests.attack_simulation.my_unseen_10` | Tests 5 unseen attacks + 5 tricky benign inputs |
 
 ---
 
-## Known Limitations & Disclosure
+## Documentation & Sample Artifacts
 
-- **Localhost only (`127.0.0.1`):** Designed strictly as a single-host sandboxed lab, not an internet-facing sensor.
-- **Self-made synthetic evaluation dataset:** Evaluation metrics reflect controlled loopback scenarios authored within this repo and do **not** predict real-world internet detection rates.
-- **Hand-picked heuristic confidence scores:** Confidence numbers (`0.05`–`0.99`) are heuristic weights labeled `heuristic_score`, **not** calibrated statistical probabilities.
-- **Regex detection limits:** Multi-stage/novel encodings beyond 2-pass URL decoding or semantic prompt-injection paraphrases without directive/suppression phrasing can bypass rules.
-- **No Isolation Forest / ML anomaly detector:** Intentionally excluded in favor of deterministic, explainable rules and evidence-backed triggers.
-- **External runtime verification status:** Docker and a live local Ollama daemon remain **untested**. For the 6 BYOK providers, all 6 are verified with automated HTTP transport mocks; live model discovery was verified against **Google Gemini** and **NVIDIA NIM** (slow cold-starting NIM models adhere to the strict `12.0s` non-retrying timeout), live structured brief generation was verified with **Google Gemini**, and **Anthropic**, **OpenAI**, **DeepSeek**, and **KIMI** remain tested with mocks only unless supplied a runtime key.
-- **AI coding tools disclosure:** AI coding assistants were used during planning, implementation, test authoring, and documentation drafting, with behaviors verified locally by automated tests (`94` pytest, `9` vitest) and Vite production builds.
+| File | Description |
+|---|---|
+| **[docs/user_guide.md](docs/user_guide.md)** | Step-by-step new user guide: install, triggering probes, reading alerts, BYOK setup, and troubleshooting. |
+| **[docs/design_document.md](docs/design_document.md)** | Data pipeline architecture, heuristic score formulas, storage schema, and design tradeoffs. |
+| **[docs/security_ethics.md](docs/security_ethics.md)** | Authorized lab boundaries, input/redaction safeguards, CSP/CSRF rules, and BYOK RAM-only invariants. |
+| **[docs/demo_script.md](docs/demo_script.md)** | 3–5 minute live presentation script with pre-demo checklist and fallback plan. |
+| **[docs/judge_questions.md](docs/judge_questions.md)** | Technical Q&amp;A covering heuristics vs ML, regex gaps, prompt injection defense, and privacy guarantees. |
+| **[sample_logs/demo_events_sample.jsonl](sample_logs/demo_events_sample.jsonl)** | Sample secret-redacted JSONL events (dummy data only). |
+| **[sample_reports/sample_incident_report.md](sample_reports/sample_incident_report.md)** | Sample escaped incident report in Markdown (also available in JSON). |
+
+---
+
+## Known Limitations & Transparency
+
+- **Localhost only (`127.0.0.1`):** Strictly an isolated single-host educational &amp; demo lab, not an internet-facing sensor.
+- **Self-made synthetic dataset:** Evaluation precision/recall reflect controlled loopback test scenarios and do **not** predict real-world internet detection accuracy.
+- **Hand-picked heuristic confidence scores:** Scores (`0.05`–`0.99`) are deterministic weights labeled `heuristic_score`, **not** statistical probabilities.
+- **Regex detection boundaries:** Multi-layer encodings beyond 2-pass URL decoding or novel prompt-injection phrasing without directive/suppression cues can bypass regex rules.
+- **No Isolation Forest / ML anomaly engine:** Intentionally excluded in favor of transparent, deterministic rules.
+- **Untested runtimes:** Docker (intentionally omitted to keep `127.0.0.1`-only binding strict) and a live local Ollama daemon are **untested**. All 6 BYOK providers pass automated HTTP mock tests (`94` pytest + `9` vitest verified); live Google Gemini &amp; NVIDIA NIM model discovery and a live Gemini brief were tested cleanly, while Anthropic, OpenAI, DeepSeek, and KIMI remain mock-tested unless supplied a runtime key.
+- **AI coding tools disclosure:** AI coding assistants were used during planning, implementation, testing, and documentation drafting, with final code, builds, and tests executed and verified locally.
