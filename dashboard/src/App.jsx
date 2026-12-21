@@ -40,7 +40,6 @@ function buildDetectionQuery(filters, limit, offset) {
 export function App() {
   const [activeTab, setActiveTab] = useState("overview");
   const [theme, setTheme] = useState("light");
-  const [scrolled, setScrolled] = useState(false);
   const [summary, setSummary] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [topIps, setTopIps] = useState([]);
@@ -85,16 +84,6 @@ export function App() {
       document.documentElement.setAttribute("data-theme", theme);
     }
   }, [theme]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const onScroll = () => {
-      setScrolled(window.scrollY > 10);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   const loadDetailForDetection = useCallback(async (detOrId) => {
     const detId = typeof detOrId === "string" ? detOrId : detOrId.detection_id;
@@ -293,87 +282,9 @@ export function App() {
 
   return (
     <div className="app-shell" data-theme={theme}>
-      <header
-        className={`command-deck ${scrolled ? "command-deck-scrolled" : ""}`}
-      >
+      <header className="command-deck">
         <div className="command-inner">
-          {/* Tier 1: Brand Identity + Segmented Console Dock + Theme Switch */}
-          <div className="command-bar">
-            <div className="brand">
-              <div className="brand-emblem">
-                <img
-                  src={baitscribeLogo}
-                  alt="BaitScribe logo"
-                  className="brand-logo-img"
-                  width={44}
-                  height={32}
-                />
-              </div>
-              <div className="brand-copy">
-                <h1 className="brand-title">
-                  BaitScribe <em className="brand-em">soc.</em>
-                </h1>
-              </div>
-            </div>
-
-            <nav className="nav-dock" role="tablist" aria-label="SOC console views">
-              {navTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  className={`dock-tab ${activeTab === tab.id ? "dock-tab-active" : ""}`}
-                  onClick={() => setActiveTab(tab.id)}
-                >
-                  <span>{tab.label}</span>
-                  {tab.count !== undefined && (
-                    <>
-                      {" "}
-                      <span className="dock-count mono">({tab.count})</span>
-                    </>
-                  )}
-                </button>
-              ))}
-            </nav>
-
-            <button
-              type="button"
-              className="cmd-btn cmd-btn-theme"
-              aria-label={
-                theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
-              }
-              aria-pressed={theme === "dark"}
-              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            >
-              {theme === "dark" ? (
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.4" />
-                  <path
-                    d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              ) : (
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-              <span>{theme === "dark" ? "Light" : "Dark"}</span>
-            </button>
-          </div>
-
-          <div className="horizon-line" aria-hidden="true" />
-
-          {/* Tier 2: Live Telemetry Ribbon + Precision Console Actions */}
+          {/* Strip 1: Quiet Micro-Status Utility Bar */}
           <div className="telemetry-ribbon">
             <div className="telemetry-left mono">
               <span className={`hud-status ${connectionBadge.cls}`}>
@@ -381,9 +292,9 @@ export function App() {
                 {connectionBadge.text}
               </span>
               <span className="hud-sep" aria-hidden="true" />
-              <span className="hud-chip">127.0.0.1 LAB ONLY</span>
+              <span className="hud-inline-meta">127.0.0.1 LAB ONLY</span>
               <span className="hud-sep" aria-hidden="true" />
-              <span className="hud-chip">
+              <span className="hud-inline-meta">
                 {aiConfig?.enabled && aiConfig?.key_present
                   ? `AI: ${aiConfig.provider_label}`
                   : "AI: TEMPLATE ONLY"}
@@ -397,21 +308,86 @@ export function App() {
               </span>
             </div>
 
+            <div className="masthead-util-actions">
+              <button
+                type="button"
+                className="cmd-util-btn"
+                aria-label={
+                  theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+                }
+                aria-pressed={theme === "dark"}
+                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              >
+                {theme === "dark" ? (
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.4" />
+                    <path
+                      d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6"
+                      stroke="currentColor"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+                <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+              </button>
+
+              <span className="hud-sep" aria-hidden="true" />
+
+              <button
+                type="button"
+                className="cmd-util-danger"
+                onClick={() => setResetModalOpen(true)}
+              >
+                Reset Demo
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Architectural Masthead Brand + Primary Operations */}
+          <div className="masthead-hero">
+            <div className="brand">
+              <div className="brand-emblem">
+                <img
+                  src={baitscribeLogo}
+                  alt="BaitScribe logo"
+                  className="brand-logo-img"
+                  width={46}
+                  height={46}
+                />
+              </div>
+              <div className="brand-copy">
+                <h1 className="brand-title">
+                  BaitScribe <em className="brand-em">soc.</em>
+                </h1>
+                <p className="brand-tagline">
+                  Loopback honeypot telemetry &amp; MITRE incident workbench
+                </p>
+              </div>
+            </div>
+
             <div className="command-actions">
               <button
                 type="button"
-                className="cmd-btn cmd-btn-analyze"
-                disabled={analyzing}
-                onClick={handleRunAnalysis}
+                className={`cmd-btn ${autoPoll ? "cmd-btn-poll-on" : ""}`}
+                aria-pressed={autoPoll}
+                onClick={() => setAutoPoll((v) => !v)}
               >
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M8 1.5L9.8 6.2L14.5 8L9.8 9.8L8 14.5L6.2 9.8L1.5 8L6.2 6.2L8 1.5Z"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                  />
-                </svg>
-                <span>{analyzing ? "Running Analysis..." : "Run Analysis"}</span>
+                <span
+                  className={`hud-dot ${autoPoll ? "dot-online" : "dot-stale"}`}
+                  aria-hidden="true"
+                />
+                <span>{autoPoll ? "Auto-Poll: 5s" : "Auto-Poll: Paused"}</span>
               </button>
 
               <button
@@ -433,26 +409,43 @@ export function App() {
 
               <button
                 type="button"
-                className={`cmd-btn ${autoPoll ? "cmd-btn-poll-on" : ""}`}
-                aria-pressed={autoPoll}
-                onClick={() => setAutoPoll((v) => !v)}
+                className="cmd-btn cmd-btn-analyze"
+                disabled={analyzing}
+                onClick={handleRunAnalysis}
               >
-                <span
-                  className={`hud-dot ${autoPoll ? "dot-online" : "dot-stale"}`}
-                  aria-hidden="true"
-                />
-                <span>{autoPoll ? "Auto-Poll: 5s" : "Auto-Poll: Paused"}</span>
-              </button>
-
-              <button
-                type="button"
-                className="cmd-btn cmd-btn-danger"
-                onClick={() => setResetModalOpen(true)}
-              >
-                Reset Demo
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M8 1.5L9.8 6.2L14.5 8L9.8 9.8L8 14.5L6.2 9.8L1.5 8L6.2 6.2L8 1.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  />
+                </svg>
+                <span>{analyzing ? "Running Analysis..." : "Run Analysis"}</span>
               </button>
             </div>
           </div>
+
+          {/* Row 3: Underline Editorial Navigation Rail */}
+          <nav className="nav-rail" role="tablist" aria-label="SOC console views">
+            {navTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`rail-tab ${activeTab === tab.id ? "rail-tab-active" : ""}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <>
+                    {" "}
+                    <span className="rail-count mono">({tab.count})</span>
+                  </>
+                )}
+              </button>
+            ))}
+          </nav>
         </div>
       </header>
 
