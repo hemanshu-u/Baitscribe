@@ -1592,3 +1592,455 @@ tbody tr:hover {
 .ai-brief-takeaway .ai-brief-label {
   color: var(--accent-gold);
 }
+
+/* ============================================================================
+   Chinese DataV / Cyber Situation Awareness Big-Screen Overview Layout
+   ============================================================================ */
+.datav-plinth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 22px;
+  margin-bottom: 12px;
+}
+
+.plinth-wing {
+  flex: 1 1 80px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(45, 212, 191, 0.55), var(--accent-gold));
+  position: relative;
+}
+
+.plinth-wing-r {
+  background: linear-gradient(90deg, var(--accent-gold), rgba(45, 212, 191, 0.55), transparent);
+}
+
+.plinth-title {
+  padding: 5px 18px;
+  border-radius: 6px;
+  border: 1px solid rgba(45, 212, 191, 0.42);
+  background: linear-gradient(90deg, rgba(13, 148, 136, 0.14), rgba(229, 207, 147, 0.1), rgba(13, 148, 136, 0.14));
+  color: #ccfbf1;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.14);
+}
+
+/* Synchronized 5-card KPI deck with chamfered HUD corners + micro-ring gauges */
+.datav-overview .grid-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+@media (max-width: 1220px) {
+  .datav-overview .grid-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+}
+
+.kpi-hud {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  background: linear-gradient(145deg, rgba(12, 30, 38, 0.94) 0%, rgba(6, 15, 20, 0.96) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-top: 2px solid var(--accent-cyan);
+}
+
+.kpi-hud.kpi-card-alert {
+  border-top-color: var(--sev-high);
+  background: linear-gradient(145deg, rgba(36, 18, 22, 0.92) 0%, rgba(7, 14, 19, 0.96) 100%);
+}
+
+.kpi-body {
+  min-width: 0;
+}
+
+.kpi-index {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: var(--accent-gold);
+  margin-bottom: 4px;
+}
+
+.datav-overview .kpi-label {
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.datav-overview .kpi-value {
+  margin-top: 4px;
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-val-cyan {
+  color: #5eead4;
+  text-shadow: 0 0 14px rgba(45, 212, 191, 0.35);
+}
+
+.kpi-val-gold {
+  color: var(--accent-gold);
+  text-shadow: 0 0 14px rgba(229, 207, 147, 0.35);
+}
+
+.kpi-val-alert {
+  color: #fb923c;
+  text-shadow: 0 0 14px rgba(251, 146, 60, 0.38);
+}
+
+.kpi-ring-svg {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+/* HUD 4-corner luminous L-brackets */
+.hud-corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+}
+
+.hud-c-tl {
+  top: 0;
+  left: 0;
+  border-top: 2px solid var(--accent-cyan);
+  border-left: 2px solid var(--accent-cyan);
+}
+
+.hud-c-tr {
+  top: 0;
+  right: 0;
+  border-top: 2px solid var(--accent-gold);
+  border-right: 2px solid var(--accent-gold);
+}
+
+.hud-c-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom: 2px solid var(--accent-gold);
+  border-left: 2px solid var(--accent-gold);
+}
+
+.hud-c-br {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid var(--accent-cyan);
+  border-right: 2px solid var(--accent-cyan);
+}
+
+/* Asymmetric Three-Column Big Screen Wing Layout */
+.datav-tri-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(380px, 1.45fr) minmax(280px, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1240px) {
+  .datav-tri-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .datav-center {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+@media (max-width: 820px) {
+  .datav-tri-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.datav-wing,
+.datav-center {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-hud {
+  position: relative;
+  margin-top: 0;
+  border-radius: 6px;
+  background: linear-gradient(165deg, rgba(10, 25, 32, 0.92) 0%, rgba(5, 13, 18, 0.96) 100%);
+  border: 1px solid rgba(78, 168, 178, 0.25);
+  box-shadow: inset 0 0 24px rgba(45, 212, 191, 0.04), 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+
+.panel-hud-featured {
+  border-color: rgba(45, 212, 191, 0.4);
+  box-shadow: inset 0 0 32px rgba(45, 212, 191, 0.07), 0 16px 34px rgba(0, 0, 0, 0.5);
+}
+
+.hud-panel-hdr {
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(78, 168, 178, 0.22);
+}
+
+.hud-panel-hdr .panel-title {
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #e6f7f9;
+}
+
+.hud-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 207, 147, 0.35);
+  background: rgba(229, 207, 147, 0.08);
+}
+
+/* Severity Donut + Bars */
+.sev-hud-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.sev-donut-box {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  flex-shrink: 0;
+}
+
+.sev-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sev-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sev-donut-num {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.sev-donut-lbl {
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
+  margin-top: 2px;
+}
+
+.sev-hud-bars {
+  width: 100%;
+}
+
+.bar-track-hud {
+  height: 8px;
+  border-radius: 2px;
+  border-color: rgba(78, 168, 178, 0.25);
+}
+
+/* Targeted Decoy Service Tiles */
+.svc-tile-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.svc-tile {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(4, 11, 15, 0.78);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  border-left: 3px solid var(--accent-cyan);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.svc-tile-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.svc-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.svc-port {
+  font-size: 0.7rem;
+  color: var(--accent-cyan);
+  letter-spacing: 0.08em;
+}
+
+.svc-metrics {
+  display: flex;
+  gap: 12px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.svc-num {
+  color: #5eead4;
+  font-size: 1rem;
+}
+
+.svc-num-gold {
+  color: var(--accent-gold);
+  font-size: 1rem;
+}
+
+/* MITRE Attack Matrix Rows */
+.mitre-row-hud {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(4, 11, 16, 0.6);
+  border: 1px solid rgba(78, 168, 178, 0.16);
+}
+
+.mitre-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rank-chip {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  background: rgba(229, 207, 147, 0.12);
+  border: 1px solid rgba(229, 207, 147, 0.35);
+}
+
+.mitre-chip {
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  color: var(--accent-cyan);
+  background: rgba(45, 212, 191, 0.1);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+}
+
+.mitre-counts {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* Timeline Legend */
+.tl-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.tl-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tl-leg-det {
+  color: #fed7aa;
+}
+
+.tl-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.tl-swatch-ev {
+  background: #2dd4bf;
+}
+
+.tl-swatch-det {
+  background: #fb923c;
+}
+
+/* Right Wing Recent Incident Pulse Feed */
+.pulse-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pulse-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(4, 11, 16, 0.78);
+  border: 1px solid rgba(78, 168, 178, 0.22);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.pulse-item:hover {
+  border-color: var(--accent-gold);
+  transform: translate3d(2px, 0, 0);
+}
+
+.pulse-top,
+.pulse-mid {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.pulse-mitre {
+  font-size: 0.74rem;
+  color: var(--accent-cyan);
+}
+
+.pulse-ev {
+  font-size: 0.76rem;
+  color: var(--accent-gold);
+}

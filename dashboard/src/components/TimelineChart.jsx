@@ -10,11 +10,11 @@ export function TimelineChart({ buckets }) {
   }
 
   const width = 640;
-  const height = 210;
+  const height = 216;
   const padLeft = 36;
-  const padRight = 16;
-  const padTop = 18;
-  const padBottom = 32;
+  const padRight = 18;
+  const padTop = 20;
+  const padBottom = 34;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -23,7 +23,7 @@ export function TimelineChart({ buckets }) {
     ...buckets.map((b) => Math.max(b.events || 0, b.detections || 0))
   );
   const slotW = plotW / buckets.length;
-  const barW = Math.max(4, Math.min(20, slotW * 0.36));
+  const barW = Math.max(5, Math.min(22, slotW * 0.34));
 
   return (
     <div>
@@ -33,9 +33,21 @@ export function TimelineChart({ buckets }) {
         role="img"
         aria-label="Events and detections timeline chart"
       >
-        {[0, 0.5, 1].map((frac) => {
+        <defs>
+          <linearGradient id="tlEventsGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.98" />
+            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.35" />
+          </linearGradient>
+          <linearGradient id="tlDetsGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.98" />
+            <stop offset="100%" stopColor="#b45309" stopOpacity="0.4" />
+          </linearGradient>
+        </defs>
+
+        {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
           const y = padTop + plotH * (1 - frac);
           const labelVal = Math.round(maxVal * frac);
+          const showNum = frac === 0 || frac === 0.5 || frac === 1;
           return (
             <g key={frac}>
               <line
@@ -43,18 +55,21 @@ export function TimelineChart({ buckets }) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#1d2d4e"
-                strokeDasharray="3 3"
+                stroke={frac === 0 ? "rgba(45, 212, 191, 0.34)" : "rgba(78, 168, 178, 0.16)"}
+                strokeDasharray={frac === 0 ? undefined : "3 4"}
               />
-              <text
-                x={padLeft - 6}
-                y={y + 4}
-                textAnchor="end"
-                fill="#7086a6"
-                fontSize="11"
-              >
-                {labelVal}
-              </text>
+              {showNum && (
+                <text
+                  x={padLeft - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fill="#8fb3be"
+                  fontSize="11"
+                  fontFamily="ui-monospace, Consolas, monospace"
+                >
+                  {labelVal}
+                </text>
+              )}
             </g>
           );
         })}
@@ -73,34 +88,51 @@ export function TimelineChart({ buckets }) {
           return (
             <g key={bucket.bucket_start || idx}>
               <rect
-                x={cx - barW - 1}
+                x={cx - barW - 2}
                 y={padTop + plotH - evH}
                 width={barW}
                 height={evH}
                 rx="2"
-                fill="#22d3ee"
-                opacity="0.88"
+                fill="url(#tlEventsGrad)"
               >
                 <title>{`${timeLabel} UTC — Events: ${bucket.events}`}</title>
               </rect>
+              {evH > 2 && (
+                <rect
+                  x={cx - barW - 2}
+                  y={padTop + plotH - evH}
+                  width={barW}
+                  height="2"
+                  fill="#99f6e4"
+                />
+              )}
               <rect
-                x={cx + 1}
+                x={cx + 2}
                 y={padTop + plotH - detH}
                 width={barW}
                 height={detH}
                 rx="2"
-                fill="#fb923c"
-                opacity="0.95"
+                fill="url(#tlDetsGrad)"
               >
                 <title>{`${timeLabel} UTC — Detections: ${bucket.detections}`}</title>
               </rect>
+              {detH > 2 && (
+                <rect
+                  x={cx + 2}
+                  y={padTop + plotH - detH}
+                  width={barW}
+                  height="2"
+                  fill="#fed7aa"
+                />
+              )}
               {showLabel && (
                 <text
                   x={cx}
                   y={height - 10}
                   textAnchor="middle"
-                  fill="#9fb2ce"
-                  fontSize="10"
+                  fill="#98bcc4"
+                  fontSize="10.5"
+                  fontFamily="ui-monospace, Consolas, monospace"
                 >
                   {timeLabel}
                 </text>
@@ -109,9 +141,15 @@ export function TimelineChart({ buckets }) {
           );
         })}
       </svg>
-      <div className="row-wrap" style={{ fontSize: "0.82rem", color: "#9fb2ce" }}>
-        <span>■ Cyan: Events</span>
-        <span style={{ color: "#fb923c" }}>■ Amber: Detections</span>
+      <div className="tl-legend mono">
+        <span className="tl-leg-item">
+          <span className="tl-swatch tl-swatch-ev" />
+          EVENTS
+        </span>
+        <span className="tl-leg-item tl-leg-det">
+          <span className="tl-swatch tl-swatch-det" />
+          DETECTIONS
+        </span>
       </div>
     </div>
   );
