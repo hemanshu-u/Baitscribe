@@ -93,7 +93,7 @@ export function AlertsPanel({
             </h3>
             <span className="pill pill-stale">SHOWN (NOT DROPPED SILENTLY)</span>
           </div>
-          <p style={{ color: "#9fb2ce", fontSize: "0.86rem", marginTop: 0 }}>
+          <p className="meta-time" style={{ marginTop: 0 }}>
             These detections exceeded the normal per-IP alert budget (5 alerts /
             15m) and were held back from alerting while remaining visible here
             and in Detections.

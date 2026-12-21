@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { SeverityBadge } from "./SeverityBadge";
 import { TimelineChart } from "./TimelineChart";
 import { TopologyConstellation } from "./TopologyConstellation";
@@ -9,46 +9,12 @@ const PORT_HINTS = {
   api: "8081",
 };
 
-function MicroRing({ ratio, tone = "cyan" }) {
-  const clamped = Math.max(0.08, Math.min(1, ratio));
-  const r = 17;
-  const circ = 2 * Math.PI * r;
-  const dash = clamped * circ;
-  const stroke =
-    tone === "alert" ? "#fb923c" : tone === "gold" ? "#e5cf93" : "#2dd4bf";
-
-  return (
-    <svg className="kpi-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
-      <circle
-        cx="22"
-        cy="22"
-        r={r}
-        fill="none"
-        stroke="rgba(78, 168, 178, 0.16)"
-        strokeWidth="3"
-      />
-      <circle
-        className="ring-arc-anim"
-        cx="22"
-        cy="22"
-        r={r}
-        fill="none"
-        stroke={stroke}
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray={`${dash} ${circ}`}
-        transform="rotate(-90 22 22)"
-      />
-    </svg>
-  );
-}
-
 function SeverityDonut({ totalDetections, breakdown }) {
   const colors = {
-    critical: "#fb7185",
-    high: "#fb923c",
-    medium: "#facc15",
-    low: "#38bdf8",
+    critical: "#B13419",
+    high: "#D95D24",
+    medium: "#C89B2B",
+    low: "#4A6FA5",
   };
   const order = ["critical", "high", "medium", "low"];
   const r = 42;
@@ -64,7 +30,7 @@ function SeverityDonut({ totalDetections, breakdown }) {
           cy="56"
           r={r}
           fill="none"
-          stroke="rgba(78, 168, 178, 0.14)"
+          stroke="rgba(36, 29, 21, 0.1)"
           strokeWidth="9"
         />
         <circle
@@ -73,7 +39,7 @@ function SeverityDonut({ totalDetections, breakdown }) {
           cy="56"
           r="31"
           fill="none"
-          stroke="rgba(229, 207, 147, 0.25)"
+          stroke="rgba(177, 52, 25, 0.22)"
           strokeWidth="1"
           strokeDasharray="4 6"
         />
@@ -87,7 +53,6 @@ function SeverityDonut({ totalDetections, breakdown }) {
             return (
               <circle
                 key={key}
-                className="donut-seg-anim"
                 cx="56"
                 cy="56"
                 r={r}
@@ -103,8 +68,8 @@ function SeverityDonut({ totalDetections, breakdown }) {
           })}
       </svg>
       <div className="sev-donut-center">
-        <span className="sev-donut-num mono">{totalDetections || 0}</span>
-        <span className="sev-donut-lbl mono">TOTAL</span>
+        <span className="sev-donut-num">{totalDetections || 0}</span>
+        <span className="sev-donut-lbl mono">Total</span>
       </div>
     </div>
   );
@@ -122,6 +87,8 @@ export function OverviewPanel({
   onInspectDetection,
   onOpenTab,
 }) {
+  const [caseFilter, setCaseFilter] = useState("all");
+
   if (!summary) {
     return (
       <div className="panel">
@@ -141,11 +108,147 @@ export function OverviewPanel({
     1,
     ...(attackTypes || []).map((a) => a.detection_count || 0)
   );
-  const recentPulses = (detections || []).slice(0, 4);
-  const totalEv = Math.max(1, summary.total_events || 0);
+
+  const filteredCases = (detections || []).filter((det) => {
+    if (caseFilter === "high") {
+      return det.severity === "critical" || det.severity === "high";
+    }
+    if (caseFilter === "other") {
+      return det.severity === "medium" || det.severity === "low";
+    }
+    return true;
+  });
 
   return (
-    <div className="bento-overview">
+    <div className="editorial-overview">
+      {/* Section 1: AutoClip-inspired Giant Display Serif KPI Band */}
+      <section className="ed-numbers-band" aria-label="Overview metrics">
+        <div className="ed-band-head">
+          <span className="ed-tag mono">Sensor overview · 127.0.0.1</span>
+          <h2 className="ed-serif-title">
+            One collector. Five <em className="ed-em">signals.</em>
+          </h2>
+        </div>
+
+        <div className="grid-kpis">
+          <div className="kpi-ed kpi-anim-1">
+            <div className="kpi-value">{summary.total_events}</div>
+            <div className="kpi-label">Total Events</div>
+          </div>
+
+          <div className="kpi-ed kpi-anim-2">
+            <div className="kpi-value">{summary.total_detections}</div>
+            <div className="kpi-label">Total Detections</div>
+          </div>
+
+          <div className="kpi-ed kpi-ed-alert kpi-anim-3">
+            <div className="kpi-value">{summary.high_critical_alerts}</div>
+            <div className="kpi-label">High / Critical Alerts</div>
+          </div>
+
+          <div className="kpi-ed kpi-anim-4">
+            <div className="kpi-value">{summary.unique_source_ips}</div>
+            <div className="kpi-label">Unique Source IPs</div>
+          </div>
+
+          <div className="kpi-ed kpi-anim-5">
+            <div className="kpi-value">{summary.active_suppressions}</div>
+            <div className="kpi-label">Active Suppressions</div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: Direct AutoClip #cases-inspired Incident Collection Gallery */}
+      <section className="cases-section" aria-label="Incident collection">
+        <div className="cases-header">
+          <span className="ed-tag mono">Selected detections</span>
+          <h2 className="cases-title">
+            The incident <em className="ed-em">collection.</em>
+          </h2>
+          <p className="cases-lede">
+            Open any detection card to inspect redacted evidence, rule logic, and your
+            5-part AI security learning brief.
+          </p>
+
+          <div className="cases-filters" role="group" aria-label="Filter incidents">
+            <button
+              type="button"
+              className={caseFilter === "all" ? "filter-active" : ""}
+              onClick={() => setCaseFilter("all")}
+            >
+              All ({(detections || []).length})
+            </button>
+            <button
+              type="button"
+              className={caseFilter === "high" ? "filter-active" : ""}
+              onClick={() => setCaseFilter("high")}
+            >
+              High &amp; Critical
+            </button>
+            <button
+              type="button"
+              className={caseFilter === "other" ? "filter-active" : ""}
+              onClick={() => setCaseFilter("other")}
+            >
+              Medium &amp; Low
+            </button>
+          </div>
+        </div>
+
+        {filteredCases.length === 0 ? (
+          <div className="state-box">
+            No detections match this filter yet — run honeypot probes and click{" "}
+            <strong>Run Analysis</strong>.
+          </div>
+        ) : (
+          <div className="cases-grid">
+            {filteredCases.slice(0, 8).map((det, idx) => (
+              <article key={det.detection_id} className="case-card">
+                <button
+                  type="button"
+                  className="case-frame"
+                  onClick={() => {
+                    if (onInspectDetection) onInspectDetection(det);
+                    if (onOpenTab) onOpenTab("detections");
+                  }}
+                >
+                  <div className="case-art" aria-hidden="true">
+                    <div
+                      className={`case-art-pattern case-tone-${idx % 4}`}
+                    />
+                  </div>
+                  <span className="case-pill-tl mono">
+                    &#9654; {det.event_count} ev
+                  </span>
+                  <div className="case-pill-tr">
+                    <SeverityBadge severity={det.severity} />
+                  </div>
+                  <strong className="case-overlay-title">
+                    {det.detection_type}
+                  </strong>
+                </button>
+                <p className="case-caption">{det.mitre_name || det.reason}</p>
+                <small className="case-meta mono">
+                  {det.mitre_id} &middot; score{" "}
+                  {Number(det.confidence).toFixed(2)} &middot; {det.source_ip}
+                </small>
+              </article>
+            ))}
+          </div>
+        )}
+
+        <div className="cases-footer-link">
+          <button
+            type="button"
+            className="text-link-terracotta"
+            onClick={() => onOpenTab && onOpenTab("detections")}
+          >
+            Explore all detections &rarr;
+          </button>
+        </div>
+      </section>
+
+      {/* Section 3: Intentional Dark Anchor Showcase (Interactive Sensor Topology) */}
       <TopologyConstellation
         summary={summary}
         timeline={timeline}
@@ -159,85 +262,18 @@ export function OverviewPanel({
         onOpenTab={onOpenTab}
       />
 
-      {/* Clean 5-Card Animated Glass Stat Strip */}
-      <section className="grid-kpis" aria-label="Overview metrics">
-        <div className="kpi-card kpi-glass kpi-anim-1">
-          <div className="kpi-body">
-            <div className="kpi-label">Total Events</div>
-            <div className="kpi-value kpi-num-cyan mono">{summary.total_events}</div>
-          </div>
-          <MicroRing ratio={summary.total_events > 0 ? 0.84 : 0.14} tone="cyan" />
-        </div>
-
-        <div className="kpi-card kpi-glass kpi-anim-2">
-          <div className="kpi-body">
-            <div className="kpi-label">Total Detections</div>
-            <div className="kpi-value kpi-num-gold mono">
-              {summary.total_detections}
-            </div>
-          </div>
-          <MicroRing
-            ratio={(summary.total_detections || 0) / totalEv}
-            tone="gold"
-          />
-        </div>
-
-        <div className="kpi-card kpi-glass kpi-card-alert kpi-anim-3">
-          <div className="kpi-body">
-            <div className="kpi-label">High / Critical Alerts</div>
-            <div className="kpi-value kpi-num-alert mono">
-              {summary.high_critical_alerts}
-            </div>
-          </div>
-          <MicroRing
-            ratio={
-              (summary.high_critical_alerts || 0) /
-              Math.max(1, summary.total_detections || 1)
-            }
-            tone="alert"
-          />
-        </div>
-
-        <div className="kpi-card kpi-glass kpi-anim-4">
-          <div className="kpi-body">
-            <div className="kpi-label">Unique Source IPs</div>
-            <div className="kpi-value kpi-num-cyan mono">
-              {summary.unique_source_ips}
-            </div>
-          </div>
-          <MicroRing
-            ratio={summary.unique_source_ips > 0 ? 0.65 : 0.12}
-            tone="cyan"
-          />
-        </div>
-
-        <div className="kpi-card kpi-glass kpi-anim-5">
-          <div className="kpi-body">
-            <div className="kpi-label">Active Suppressions</div>
-            <div className="kpi-value mono">{summary.active_suppressions}</div>
-          </div>
-          <MicroRing
-            ratio={summary.active_suppressions > 0 ? 0.5 : 0.1}
-            tone="gold"
-          />
-        </div>
-      </section>
-
-      {/* Balanced Row 1: Activity Timeline (Left) + Side-by-Side Severity Radar (Right) */}
-      <div className="bento-row-top">
-        <section className="panel glass-card">
-          <div className="panel-header glass-hdr">
+      {/* Section 4: Crisp Companion White Paper Analytics Cards */}
+      <div className="ed-analytics-top">
+        <section className="panel paper-card">
+          <div className="panel-header paper-hdr">
             <h2 className="panel-title">Activity Timeline (15m Buckets)</h2>
-            <span className="live-pill mono">
-              <span className="live-dot" aria-hidden="true" />
-              LIVE STREAM
-            </span>
+            <span className="ed-tag mono">24h window</span>
           </div>
           <TimelineChart buckets={timeline} />
         </section>
 
-        <section className="panel glass-card">
-          <div className="panel-header glass-hdr">
+        <section className="panel paper-card">
+          <div className="panel-header paper-hdr">
             <h2 className="panel-title">Severity Breakdown</h2>
           </div>
           {summary.total_detections === 0 ? (
@@ -275,10 +311,9 @@ export function OverviewPanel({
         </section>
       </div>
 
-      {/* Balanced Row 2: Three Symmetric Equal-Height Bento Modules */}
-      <div className="bento-row-bottom">
-        <section className="panel glass-card">
-          <div className="panel-header glass-hdr">
+      <div className="grid-2">
+        <section className="panel paper-card">
+          <div className="panel-header paper-hdr">
             <h2 className="panel-title">Attack Types &amp; MITRE Mapping</h2>
           </div>
           {!attackTypes || attackTypes.length === 0 ? (
@@ -319,8 +354,8 @@ export function OverviewPanel({
           )}
         </section>
 
-        <section className="panel glass-card">
-          <div className="panel-header glass-hdr">
+        <section className="panel paper-card">
+          <div className="panel-header paper-hdr">
             <h2 className="panel-title">Top Source IPs &amp; Targeted Services</h2>
           </div>
 
@@ -360,7 +395,7 @@ export function OverviewPanel({
             </div>
           )}
 
-          <div className="sub-label" style={{ marginTop: "16px" }}>
+          <div className="sub-label" style={{ marginTop: "18px" }}>
             Targeted Services
           </div>
           {!services || services.length === 0 ? (
@@ -370,10 +405,7 @@ export function OverviewPanel({
               {services.map((svc) => (
                 <div key={svc.service} className="svc-clean-chip">
                   <div>
-                    <div className="svc-clean-name mono">
-                      <span className="svc-live-dot" aria-hidden="true" />
-                      {svc.service}
-                    </div>
+                    <div className="svc-clean-name mono">{svc.service}</div>
                     <div className="meta-time mono">
                       {PORT_HINTS[svc.service]
                         ? `Port ${PORT_HINTS[svc.service]}`
@@ -385,41 +417,6 @@ export function OverviewPanel({
                     <span>{svc.unique_ips} IP</span>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="panel glass-card">
-          <div className="panel-header glass-hdr">
-            <h2 className="panel-title">Recent Incident Pulse</h2>
-            <span className="meta-time mono">QUICK INSPECT</span>
-          </div>
-          {recentPulses.length === 0 ? (
-            <div className="state-box">
-              Awaiting analyzed detections — click <strong>Run Analysis</strong>.
-            </div>
-          ) : (
-            <div className="pulse-clean-list">
-              {recentPulses.map((det) => (
-                <button
-                  key={det.detection_id}
-                  type="button"
-                  className="pulse-clean-card"
-                  onClick={() => {
-                    if (onInspectDetection) onInspectDetection(det);
-                    if (onOpenTab) onOpenTab("detections");
-                  }}
-                >
-                  <div className="pulse-top">
-                    <SeverityBadge severity={det.severity} />
-                    <span className="mono pulse-mitre">{det.mitre_id}</span>
-                  </div>
-                  <div className="pulse-mid">
-                    <strong>{det.detection_type}</strong>
-                    <span className="mono pulse-ev">{det.event_count} ev &rarr;</span>
-                  </div>
-                </button>
               ))}
             </div>
           )}

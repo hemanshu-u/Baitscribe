@@ -24,7 +24,7 @@ export function TimelineChart({ buckets }) {
     ...buckets.map((b) => Math.max(b.events || 0, b.detections || 0))
   );
   const slotW = plotW / buckets.length;
-  const barW = Math.max(6, Math.min(22, slotW * 0.32));
+  const barW = Math.max(7, Math.min(22, slotW * 0.3));
 
   return (
     <div className="tl-wrap">
@@ -34,17 +34,6 @@ export function TimelineChart({ buckets }) {
         role="img"
         aria-label="Events and detections timeline chart"
       >
-        <defs>
-          <linearGradient id="tlEventsGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.96" />
-            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.25" />
-          </linearGradient>
-          <linearGradient id="tlDetsGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.96" />
-            <stop offset="100%" stopColor="#b45309" stopOpacity="0.28" />
-          </linearGradient>
-        </defs>
-
         {[0, 0.5, 1].map((frac) => {
           const y = padTop + plotH * (1 - frac);
           const labelVal = Math.round(maxVal * frac);
@@ -55,14 +44,16 @@ export function TimelineChart({ buckets }) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke={frac === 0 ? "rgba(78, 168, 178, 0.32)" : "rgba(78, 168, 178, 0.14)"}
+                stroke={
+                  frac === 0 ? "rgba(36, 29, 21, 0.24)" : "rgba(36, 29, 21, 0.09)"
+                }
                 strokeDasharray={frac === 0 ? undefined : "3 4"}
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                fill="#8fb3be"
+                fill="#605C54"
                 fontSize="11"
                 fontFamily="ui-monospace, Consolas, monospace"
               >
@@ -97,7 +88,8 @@ export function TimelineChart({ buckets }) {
                 width={barW}
                 height={evH}
                 rx="3"
-                fill="url(#tlEventsGrad)"
+                fill="#211F1A"
+                opacity="0.88"
               >
                 <title>{`${timeLabel} UTC — Events: ${bucket.events}`}</title>
               </rect>
@@ -112,7 +104,8 @@ export function TimelineChart({ buckets }) {
                 width={barW}
                 height={detH}
                 rx="3"
-                fill="url(#tlDetsGrad)"
+                fill="#B13419"
+                opacity="0.92"
               >
                 <title>{`${timeLabel} UTC — Detections: ${bucket.detections}`}</title>
               </rect>
@@ -121,7 +114,7 @@ export function TimelineChart({ buckets }) {
                   x={cx}
                   y={height - 10}
                   textAnchor="middle"
-                  fill="#98bcc4"
+                  fill="#605C54"
                   fontSize="10.5"
                   fontFamily="ui-monospace, Consolas, monospace"
                 >

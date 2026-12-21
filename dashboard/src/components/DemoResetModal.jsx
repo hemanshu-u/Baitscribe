@@ -39,10 +39,10 @@ export function DemoResetModal({ open, onClose, onResetDone }) {
         aria-modal="true"
         aria-label="Confirm demo reset"
       >
-        <h2 className="panel-title" style={{ color: "#fda4af" }}>
+        <h2 className="panel-title" style={{ color: "#B13419" }}>
           Confirm Safe Demo Reset
         </h2>
-        <p style={{ color: "#9fb2ce", fontSize: "0.9rem" }}>
+        <p className="meta-time" style={{ fontSize: "0.9rem" }}>
           This permanently clears demo events, detections, alerts, feedback, and
           suppressions from local SQLite storage. Type{" "}
           <code className="mono">RESET_DEMO_DATA</code> to confirm.

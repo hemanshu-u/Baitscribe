@@ -290,7 +290,7 @@ export function App() {
             </div>
             <div className="brand-copy">
               <h1 className="brand-title">
-                BaitScribe <span className="brand-tag">SOC</span>
+                BaitScribe <em className="brand-em">soc.</em>
               </h1>
             </div>
           </div>
