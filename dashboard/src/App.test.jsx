@@ -731,7 +731,7 @@ describe("BaitScribe SOC Dashboard", () => {
     });
   });
 
-  it("toggles Light and Dark theme without localStorage and places topology at top above incident dossiers", async () => {
+  it("cycles Black -> White -> Cyber Grid theme without localStorage and places topology at top above incident dossiers", async () => {
     const det = {
       detection_id: "det-theme-1",
       created_at_utc: "2026-12-21T16:10:00Z",
@@ -766,17 +766,25 @@ describe("BaitScribe SOC Dashboard", () => {
     expect(container.querySelector(".incidents-grid-single")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Brute Force" })).toBeInTheDocument();
 
-    // Default light theme -> switches to dark -> switches back cleanly with zero storage writes
+    // 1st: Black (dark, default) -> 2nd: White (light) -> 3rd: Cyber Grid (cyber) -> back to Black
     const appShell = container.querySelector(".app-shell");
-    expect(appShell).toHaveAttribute("data-theme", "light");
-    const themeBtn = screen.getByRole("button", { name: /Switch to Dark Mode/i });
-    fireEvent.click(themeBtn);
     expect(appShell).toHaveAttribute("data-theme", "dark");
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(screen.getByText("Theme: Black")).toBeInTheDocument();
 
-    const lightBtn = screen.getByRole("button", { name: /Switch to Light Mode/i });
-    fireEvent.click(lightBtn);
+    fireEvent.click(screen.getByRole("button", { name: /Black theme active/i }));
     expect(appShell).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(screen.getByText("Theme: White")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /White theme active/i }));
+    expect(appShell).toHaveAttribute("data-theme", "cyber");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("cyber");
+    expect(screen.getByText("Theme: Cyber")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Cyber Grid theme active/i }));
+    expect(appShell).toHaveAttribute("data-theme", "dark");
+    expect(screen.getByText("Theme: Black")).toBeInTheDocument();
     expect(setItemSpy).not.toHaveBeenCalled();
   });
 });

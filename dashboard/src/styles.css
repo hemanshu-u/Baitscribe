@@ -120,6 +120,9 @@
 
   --btn-solid-bg: #211f1a;
   --btn-solid-fg: #faf6ea;
+  --btn-solid-hover-bg: #b13419;
+  --btn-solid-hover-fg: #ffffff;
+  --anchor-border: #353029;
 
   --brand-badge-bg: linear-gradient(145deg, #ffffff 0%, #f3efe6 100%);
   --brand-badge-bd: rgba(177, 52, 25, 0.24);
@@ -194,6 +197,9 @@
 
   --btn-solid-bg: #faf6ea;
   --btn-solid-fg: #141311;
+  --btn-solid-hover-bg: #e06b50;
+  --btn-solid-hover-fg: #ffffff;
+  --anchor-border: #353029;
 
   --brand-badge-bg: linear-gradient(145deg, #1b1815 0%, #0f0e0c 100%);
   --brand-badge-bd: rgba(224, 107, 80, 0.35);
@@ -205,6 +211,98 @@
   --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.36);
   --shadow-md: 0 16px 40px -16px rgba(0, 0, 0, 0.62);
   --shadow-pill: 0 6px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="cyber"] {
+  color-scheme: dark;
+  --bg-canvas: #04090c;
+  --bg-tint: rgba(11, 27, 33, 0.92);
+  --bg-deck: rgba(5, 13, 17, 0.9);
+  --bg-card: rgba(11, 24, 29, 0.88);
+  --bg-card-soft: rgba(7, 17, 21, 0.78);
+  --bg-card-hover: rgba(14, 31, 38, 0.95);
+  --bg-hover-row: rgba(15, 34, 41, 0.9);
+  --bg-anchor: rgba(7, 17, 22, 0.94);
+  --bg-aura-1: rgba(20, 184, 166, 0.2);
+  --bg-aura-2: rgba(99, 102, 241, 0.14);
+
+  --ink: #ecfeff;
+  --ink-2: #8fb3be;
+  --ivory: #ecfeff;
+  --mint: #2dd4bf;
+  --gold: #e5cf93;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.11);
+  --accent-border: rgba(45, 212, 191, 0.36);
+
+  --line: rgba(45, 212, 191, 0.22);
+  --line-strong: rgba(45, 212, 191, 0.42);
+
+  --chart-ev: #e5cf93;
+  --chart-axis: rgba(143, 179, 190, 0.28);
+  --chart-grid: rgba(45, 212, 191, 0.1);
+  --ring-track: rgba(45, 212, 191, 0.14);
+  --ring-orbit: rgba(229, 207, 147, 0.32);
+
+  --ok: #34d399;
+  --ok-soft: rgba(16, 185, 129, 0.14);
+  --ok-border: rgba(52, 211, 153, 0.34);
+  --warn: #e5cf93;
+  --warn-soft: rgba(229, 207, 147, 0.12);
+  --warn-border: rgba(229, 207, 147, 0.34);
+  --danger: #fb7185;
+  --danger-soft: rgba(244, 63, 94, 0.15);
+  --danger-border: rgba(251, 113, 133, 0.46);
+
+  --sev-crit-bg: rgba(244, 63, 94, 0.16);
+  --sev-crit-fg: #fecdd3;
+  --sev-crit-bd: rgba(251, 113, 133, 0.48);
+  --sev-high-bg: rgba(249, 115, 22, 0.16);
+  --sev-high-fg: #fdba74;
+  --sev-high-bd: rgba(251, 146, 60, 0.44);
+  --sev-med-bg: rgba(229, 207, 147, 0.14);
+  --sev-med-fg: #f3dc99;
+  --sev-med-bd: rgba(229, 207, 147, 0.42);
+  --sev-low-bg: rgba(45, 212, 191, 0.11);
+  --sev-low-fg: #99f6e4;
+  --sev-low-bd: rgba(45, 212, 191, 0.34);
+
+  --btn-solid-bg: #0f766e;
+  --btn-solid-fg: #ffffff;
+  --btn-solid-hover-bg: #14b8a6;
+  --btn-solid-hover-fg: #041014;
+  --anchor-border: rgba(45, 212, 191, 0.28);
+
+  --brand-badge-bg: linear-gradient(145deg, #0b181d 0%, #04090c 100%);
+  --brand-badge-bd: rgba(45, 212, 191, 0.42);
+  --brand-badge-shadow:
+    inset 0 1px 0 rgba(229, 207, 147, 0.18),
+    0 4px 18px rgba(0, 0, 0, 0.55);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.42);
+  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.46), 0 0 28px rgba(45, 212, 191, 0.06);
+  --shadow-md: 0 20px 48px -14px rgba(0, 0, 0, 0.72), 0 0 36px rgba(45, 212, 191, 0.08);
+  --shadow-pill: 0 8px 22px -6px rgba(45, 212, 191, 0.28);
+}
+
+html[data-theme="cyber"] body {
+  background-color: #04090c;
+  background-image:
+    radial-gradient(circle at 22% 28%, rgba(20, 184, 166, 0.2), transparent 50%),
+    radial-gradient(circle at 78% 76%, rgba(99, 102, 241, 0.14), transparent 48%),
+    linear-gradient(rgba(45, 212, 191, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+html[data-theme="cyber"] .panel,
+html[data-theme="cyber"] .paper-card,
+html[data-theme="cyber"] .constellation-inspector,
+html[data-theme="cyber"] .constellation-graph,
+html[data-theme="cyber"] .modal-card {
+  border-top: 2px solid var(--gold);
 }
 
 *,
@@ -560,9 +658,9 @@ body {
 }
 
 .cmd-btn-analyze:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  background: var(--btn-solid-hover-bg);
+  border-color: var(--gold);
+  color: var(--btn-solid-hover-fg);
 }
 
 .cmd-btn-poll-on {
@@ -708,7 +806,7 @@ body {
     radial-gradient(circle at 18% 18%, rgba(179, 252, 233, 0.08), transparent 46%),
     radial-gradient(circle at 86% 84%, rgba(229, 207, 147, 0.09), transparent 50%),
     var(--bg-anchor);
-  border: 1px solid #353029;
+  border: 1px solid var(--anchor-border);
   border-radius: 18px;
   padding: 20px;
   color: var(--ivory);
@@ -1848,9 +1946,9 @@ body {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+  background: var(--btn-solid-hover-bg);
+  border-color: var(--gold);
+  color: var(--btn-solid-hover-fg);
 }
 
 .btn-danger {

@@ -21,6 +21,26 @@ const DEFAULT_FILTERS = {
 
 const PAGE_LIMIT = 10;
 const POLL_INTERVAL_MS = 5000;
+const THEME_CYCLE = ["dark", "light", "cyber"];
+const THEME_META = {
+  dark: {
+    label: "Black",
+    ariaLabel: "Black theme active, switch to White theme",
+  },
+  light: {
+    label: "White",
+    ariaLabel: "White theme active, switch to Cyber Grid theme",
+  },
+  cyber: {
+    label: "Cyber",
+    ariaLabel: "Cyber Grid theme active, switch to Black theme",
+  },
+};
+
+function nextThemeMode(current) {
+  const idx = THEME_CYCLE.indexOf(current);
+  return THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+}
 
 function buildDetectionQuery(filters, limit, offset) {
   const params = new URLSearchParams();
@@ -39,7 +59,7 @@ function buildDetectionQuery(filters, limit, offset) {
 
 export function App() {
   const [activeTab, setActiveTab] = useState("overview");
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("dark");
   const [summary, setSummary] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [topIps, setTopIps] = useState([]);
@@ -311,24 +331,12 @@ export function App() {
             <div className="masthead-util-actions">
               <button
                 type="button"
-                className="cmd-util-btn"
-                aria-label={
-                  theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
-                }
-                aria-pressed={theme === "dark"}
-                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+                className="cmd-util-btn cmd-theme-btn"
+                aria-label={THEME_META[theme].ariaLabel}
+                title="Cycle theme: Black -> White -> Cyber Grid"
+                onClick={() => setTheme((prev) => nextThemeMode(prev))}
               >
-                {theme === "dark" ? (
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.4" />
-                    <path
-                      d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6"
-                      stroke="currentColor"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                ) : (
+                {theme === "dark" && (
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path
                       d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"
@@ -339,7 +347,26 @@ export function App() {
                     />
                   </svg>
                 )}
-                <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+                {theme === "light" && (
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.4" />
+                    <path
+                      d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6"
+                      stroke="currentColor"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
+                {theme === "cyber" && (
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+                    <rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+                    <rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+                    <rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+                  </svg>
+                )}
+                <span>Theme: {THEME_META[theme].label}</span>
               </button>
 
               <span className="hud-sep" aria-hidden="true" />
