@@ -278,6 +278,7 @@ export function App() {
     setFilters(DEFAULT_FILTERS);
   }
 
+  const activeThemeMeta = THEME_META[theme] || THEME_META.dark;
   const connectionBadge = apiOffline
     ? { cls: "status-offline", dot: "dot-offline", text: "API OFFLINE" }
     : isStale
@@ -332,7 +333,7 @@ export function App() {
               <button
                 type="button"
                 className="cmd-util-btn cmd-theme-btn"
-                aria-label={THEME_META[theme].ariaLabel}
+                aria-label={activeThemeMeta.ariaLabel}
                 title="Cycle theme: Black -> White -> Cyber Grid"
                 onClick={() => setTheme((prev) => nextThemeMode(prev))}
               >
@@ -366,7 +367,7 @@ export function App() {
                     <rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
                   </svg>
                 )}
-                <span>Theme: {THEME_META[theme].label}</span>
+                <span>Theme: {activeThemeMeta.label}</span>
               </button>
 
               <span className="hud-sep" aria-hidden="true" />

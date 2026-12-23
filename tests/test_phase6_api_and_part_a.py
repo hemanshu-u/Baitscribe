@@ -474,10 +474,11 @@ def test_part_d_security_host_origin_custom_header_and_csp(
         == "http://127.0.0.1:5173"
     )
 
-    # 5. Built dashboard root serves strict CSP with zero external origins
+    # 5. Built dashboard root serves strict CSP with zero external origins and non-stale HTML caching
     root_resp = client_ok.get("/")
     assert root_resp.status_code == 200
     assert "SentinelUI" in root_resp.text
+    assert "no-store" in root_resp.headers.get("cache-control", "")
     csp = root_resp.headers.get("content-security-policy", "")
     assert "default-src 'none'" in csp
     assert "script-src 'self'" in csp

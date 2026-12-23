@@ -717,7 +717,15 @@ def create_app(
     @application.get("/", include_in_schema=False)
     def serve_dashboard_index() -> Response:
         if index_file.is_file():
-            return FileResponse(str(index_file), media_type="text/html")
+            return FileResponse(
+                str(index_file),
+                media_type="text/html",
+                headers={
+                    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                    "Pragma": "no-cache",
+                    "Expires": "0",
+                },
+            )
         return JSONResponse(
             {
                 "app": cfg.app_name,
