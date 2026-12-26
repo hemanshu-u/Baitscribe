@@ -19,6 +19,7 @@ export default defineConfig({
       "/reports": { target: API_TARGET, changeOrigin: false },
       "/suppressions": { target: API_TARGET, changeOrigin: false },
       "/demo": { target: API_TARGET, changeOrigin: false },
+      "/game": { target: API_TARGET, changeOrigin: false },
     },
   },
   test: {

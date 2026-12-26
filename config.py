@@ -82,6 +82,49 @@ class AlertingConfig(BaseModel):
         return stripped
 
 
+class GameSettings(BaseModel):
+    """Configurable guest session, cap, and answer-checking limits for SOC Detective."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    cookie_name: str = Field(default="baitscribe_guest", pattern=r"^[A-Za-z0-9_]{3,64}$")
+    cookie_secure: bool = False
+    session_ttl_hours: float = Field(default=24.0, gt=0.0, le=720.0)
+    max_active_guests: int = Field(default=200, ge=1, le=10000)
+    session_create_rate_limit_per_minute: int = Field(default=10, ge=1, le=600)
+    session_create_window_seconds: int = Field(default=60, ge=1, le=3600)
+    answer_max_attempts_per_minute: int = Field(default=10, ge=1, le=120)
+    answer_window_seconds: int = Field(default=60, ge=1, le=3600)
+    max_answer_chars: int = Field(default=256, ge=8, le=1024)
+    max_list_answer_items: int = Field(default=20, ge=1, le=100)
+    answer_check_min_duration_ms: float = Field(default=15.0, ge=0.0, le=500.0)
+
+    # Phase 11 simulated terminal safety, output, and abuse limits.
+    terminal_max_command_chars: int = Field(default=256, ge=16, le=1024)
+    terminal_max_args_per_stage: int = Field(default=16, ge=2, le=64)
+    terminal_max_total_args: int = Field(default=32, ge=4, le=128)
+    terminal_max_pipes: int = Field(default=3, ge=0, le=10)
+    terminal_max_lines_read: int = Field(default=500, ge=1, le=5000)
+    terminal_max_sort_bytes: int = Field(default=65536, ge=256, le=1024 * 1024)
+    terminal_max_output_lines: int = Field(default=80, ge=1, le=1000)
+    terminal_max_output_bytes: int = Field(default=8192, ge=64, le=65536)
+    terminal_max_commands_per_minute: int = Field(default=30, ge=1, le=600)
+    terminal_max_commands_per_mission: int = Field(default=150, ge=1, le=5000)
+    terminal_max_total_commands_per_session: int = Field(default=8000, ge=1, le=50000)
+    terminal_window_seconds: int = Field(default=60, ge=1, le=3600)
+    terminal_timeout_ms: float = Field(default=250.0, ge=10.0, le=5000.0)
+
+    # Phase 13 progress file export/import safety and rate limits.
+    progress_format_version: int = Field(default=1, ge=1, le=10)
+    progress_game_id: str = Field(
+        default="baitscribe-soc-detective", pattern=r"^[a-z0-9-]{3,64}$"
+    )
+    progress_max_import_bytes: int = Field(default=16 * 1024, ge=1024, le=64 * 1024)
+    progress_export_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
+    progress_import_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
+    progress_transfer_window_seconds: int = Field(default=60, ge=1, le=3600)
+
+
 DEFAULT_DUMMY_ACCOUNTS: tuple[DummyAccount, ...] = (
     DummyAccount(
         username="admin",
@@ -168,6 +211,9 @@ class SentinelSettings(BaseSettings):
 
     # Phase 5 alerting & optional webhook settings (webhook disabled by default).
     alerting: AlertingConfig = AlertingConfig()
+
+    # Phase 10 guest-only SOC Detective learning game settings.
+    game: GameSettings = GameSettings()
 
     # Honeypot credential safety policy.
     dummy_credentials_only: bool = True
@@ -315,6 +361,8 @@ class SentinelSettings(BaseSettings):
             "max_raw_input_bytes": self.max_raw_input_bytes,
             "ollama_enabled": self.ollama_enabled,
             "byok_default_off": not self.byok_enabled_by_default,
+            "game_session_ttl_hours": self.game.session_ttl_hours,
+            "game_max_active_guests": self.game.max_active_guests,
         }
 
 

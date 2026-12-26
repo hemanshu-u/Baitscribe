@@ -8,7 +8,7 @@ from typing import Callable, Literal
 from urllib.parse import urlparse
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -35,6 +35,43 @@ from ai_service.models import (
 )
 from ai_service.reporter import IncidentReportGenerator
 from config import SentinelSettings, get_settings
+from game.answer_key import AnswerValidationError
+from game.schemas import (
+    AnswerSubmitRequest,
+    AnswerSubmitResponse,
+    DemoSavesResponse,
+    GameProgressResponse,
+    GuestSession,
+    GuestSessionCreateResponse,
+    GuestSessionDeleteResponse,
+    GuestSessionStatusResponse,
+    HintRequest,
+    HintResponse,
+    KaliLevelIdRequest,
+    KaliLevelsResponse,
+    KaliPublicLevelInfo,
+    KaliSubmitRequest,
+    KaliSubmitResponse,
+    KaliTerminalRequest,
+    KaliTerminalResponse,
+    ProgressExportFile,
+    ProgressImportResponse,
+    PublicMissionInfo,
+    TerminalExecuteRequest,
+    TerminalExecuteResponse,
+)
+from game.sessions import (
+    AnswerRateLimitError,
+    GameService,
+    GuestCapacityReachedError,
+    InvalidGuestSessionError,
+    MissionLockedError,
+    MissionNotFoundError,
+    ProgressFileValidationError,
+    SessionCreationRateLimitError,
+    TerminalRateLimitError,
+    TransferRateLimitError,
+)
 from storage.sqlite_store import SQLiteEventStore
 
 _DASHBOARD_CSP = (
@@ -244,6 +281,9 @@ class LoopbackSecurityMiddleware:
                         b"geolocation=(), microphone=(), camera=()",
                     ),
                 ]
+                if path == "/game" or path.startswith("/game/"):
+                    extra.append((b"cache-control", b"no-store"))
+                    extra.append((b"pragma", b"no-cache"))
                 if origin and origin in self.allowed_origins:
                     extra.append(
                         (b"access-control-allow-origin", origin.encode("latin-1"))
@@ -288,6 +328,7 @@ def create_app(
     webhook_sender: Callable[[str, dict[str, object], float], None] | None = None,
     dashboard_dist_dir: Path | None = None,
     byok_manager: ByokRuntimeManager | None = None,
+    game_service: GameService | None = None,
 ) -> FastAPI:
     """Create and configure the BaitScribe FastAPI application (127.0.0.1 only)."""
     cfg = settings or get_settings()
@@ -301,6 +342,7 @@ def create_app(
     reporter = IncidentReportGenerator(cfg, event_store)
     feedback_svc = FeedbackService(cfg, event_store)
     byok = byok_manager or ByokRuntimeManager(cfg)
+    game = game_service or GameService(cfg, event_store)
 
     application = FastAPI(
         title=cfg.app_name,
@@ -309,22 +351,39 @@ def create_app(
     )
     application.add_middleware(LoopbackSecurityMiddleware, settings=cfg)
 
+    @application.exception_handler(InvalidGuestSessionError)
+    async def invalid_guest_session_handler(
+        request: Request, exc: InvalidGuestSessionError
+    ) -> JSONResponse:
+        """Return generic 401 across missing, forged, malformed, and expired cookies."""
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Invalid or expired guest session."},
+            headers={"Cache-Control": "no-store"},
+        )
+
     @application.exception_handler(RequestValidationError)
     async def safe_validation_error_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        """Scrub request error payloads so keys never echo back in 422 HTTP errors."""
+        """Scrub request error payloads so keys or game answers never echo in 422 errors."""
+        is_game_route = request.url.path == "/game" or request.url.path.startswith("/game/")
         sanitized_errors = []
         for err in exc.errors():
-            clean_err = {
+            clean_err: dict[str, object] = {
                 "loc": err.get("loc"),
-                "msg": redact_secrets_in_text(str(err.get("msg") or "Validation error")),
+                "msg": (
+                    "Invalid request field."
+                    if is_game_route
+                    else redact_secrets_in_text(str(err.get("msg") or "Validation error"))
+                ),
                 "type": err.get("type"),
             }
-            if "input" in err and not isinstance(err["input"], (dict, str)):
-                clean_err["input"] = err["input"]
-            elif "input" in err:
-                clean_err["input"] = redact_mapping(err["input"])
+            if not is_game_route:
+                if "input" in err and not isinstance(err["input"], (dict, str)):
+                    clean_err["input"] = err["input"]
+                elif "input" in err:
+                    clean_err["input"] = redact_mapping(err["input"])
             sanitized_errors.append(clean_err)
         return JSONResponse(status_code=422, content={"detail": sanitized_errors})
 
@@ -700,6 +759,365 @@ def create_app(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # --- Phase 10: Guest-Only SOC Detective Foundation ---
+
+    def require_guest_session(request: Request) -> GuestSession:
+        """Shared dependency enforcing valid non-expired guest HttpOnly cookie."""
+        raw_cookie = request.cookies.get(cfg.game.cookie_name)
+        return game.authenticate_guest_session(raw_cookie)
+
+    @application.post(
+        "/game/session",
+        response_model=GuestSessionCreateResponse,
+        tags=["game"],
+    )
+    def create_game_session(
+        request: Request, response: Response
+    ) -> GuestSessionCreateResponse:
+        """Create a random >=128-bit guest session stored hashed and sent via HttpOnly cookie."""
+        client_key = request.client.host if request.client else "127.0.0.1"
+        existing_cookie = request.cookies.get(cfg.game.cookie_name)
+        try:
+            raw_token, session = game.create_guest_session(
+                client_key=client_key,
+                existing_cookie=existing_cookie,
+            )
+        except SessionCreationRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+        except GuestCapacityReachedError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+        max_age_seconds = max(1, int(cfg.game.session_ttl_hours * 3600))
+        response.set_cookie(
+            key=cfg.game.cookie_name,
+            value=raw_token,
+            max_age=max_age_seconds,
+            path="/",
+            httponly=True,
+            samesite="strict",
+            secure=cfg.game.cookie_secure,
+        )
+        return GuestSessionCreateResponse(
+            created_at_utc=session.created_at,
+            expires_at_utc=session.expires_at,
+        )
+
+    @application.get(
+        "/game/session",
+        response_model=GuestSessionStatusResponse,
+        tags=["game"],
+    )
+    def get_game_session_status(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> GuestSessionStatusResponse:
+        """Return safe non-secret guest session timestamps (never token or hash)."""
+        return GuestSessionStatusResponse(
+            created_at_utc=session.created_at,
+            last_seen_at_utc=session.last_seen_at,
+            expires_at_utc=session.expires_at,
+        )
+
+    @application.delete(
+        "/game/session",
+        response_model=GuestSessionDeleteResponse,
+        tags=["game"],
+    )
+    def delete_game_session(
+        response: Response,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> GuestSessionDeleteResponse:
+        """Erase the current guest's session and cascaded game data cleanly."""
+        erased = game.erase_guest_session(session)
+        response.delete_cookie(
+            key=cfg.game.cookie_name,
+            path="/",
+            httponly=True,
+            samesite="strict",
+            secure=cfg.game.cookie_secure,
+        )
+        return GuestSessionDeleteResponse(session_erased=erased)
+
+    @application.get("/game/missions", tags=["game"])
+    def list_game_missions(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> dict[str, list[PublicMissionInfo]]:
+        """List open and locked mission metadata for authenticated guest sessions."""
+        return {"missions": game.list_missions(session=session)}
+
+    @application.get(
+        "/game/missions/{mission_id}",
+        response_model=PublicMissionInfo,
+        tags=["game"],
+    )
+    def get_game_mission(
+        mission_id: str,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> PublicMissionInfo:
+        """Return one unlocked answer-free mission descriptor, 403 if locked, or 404."""
+        try:
+            return game.get_mission(mission_id, session=session)
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @application.get(
+        "/game/progress",
+        response_model=GameProgressResponse,
+        tags=["game"],
+    )
+    def get_game_progress(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> GameProgressResponse:
+        """Return guest XP, completed levels, best stars, unlock level, and revealed hints."""
+        return game.get_progress(session=session)
+
+    @application.post(
+        "/game/hint",
+        response_model=HintResponse,
+        tags=["game"],
+    )
+    def request_game_hint(
+        payload: HintRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> HintResponse:
+        """Reveal the next unrevealed static hint tier (1->2->3) for an unlocked mission."""
+        try:
+            return game.reveal_next_hint(session=session, mission_id=payload.mission_id)
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @application.post(
+        "/game/answer",
+        response_model=AnswerSubmitResponse,
+        tags=["game"],
+    )
+    def submit_game_answer(
+        payload: AnswerSubmitRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> AnswerSubmitResponse:
+        """Enforce unlock, validate, rate-limit, evaluate answer, and update XP/stars."""
+        try:
+            return game.submit_answer(
+                session=session,
+                mission_id=payload.mission_id,
+                raw_answer=payload.answer,
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except AnswerValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except AnswerRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+
+    @application.post(
+        "/game/terminal",
+        response_model=TerminalExecuteResponse,
+        tags=["game"],
+    )
+    def execute_game_terminal(
+        payload: TerminalExecuteRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> TerminalExecuteResponse:
+        """Execute a whitelisted simulated terminal command over isolated virtual mission logs."""
+        try:
+            res = game.run_terminal_command(
+                session=session,
+                mission_id=payload.mission_id,
+                command=payload.command,
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except TerminalRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+
+        return TerminalExecuteResponse(
+            output=res.output,
+            truncated=res.truncated,
+            ok=res.ok,
+        )
+
+    @application.get(
+        "/game/export",
+        response_model=ProgressExportFile,
+        tags=["game"],
+    )
+    def export_game_progress(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> ProgressExportFile:
+        """Export portable JSON progress (zero session ID, cookie, hash, timestamps, answers, or commands)."""
+        try:
+            return game.export_progress(session=session)
+        except TransferRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+
+    @application.post(
+        "/game/import",
+        response_model=ProgressImportResponse,
+        tags=["game"],
+    )
+    async def import_game_progress(
+        request: Request,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> ProgressImportResponse:
+        """Validate raw <=16 KB JSON progress file strictly and persist as UNVERIFIED only."""
+        content_len_hdr = request.headers.get("content-length")
+        if content_len_hdr and content_len_hdr.isdigit():
+            if int(content_len_hdr) > cfg.game.progress_max_import_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Progress file exceeds the maximum allowed size.",
+                )
+        raw_bytes = await request.body()
+        try:
+            return game.import_progress(session=session, raw_bytes=raw_bytes)
+        except TransferRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+        except ProgressFileValidationError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    @application.get(
+        "/game/demo-saves",
+        response_model=DemoSavesResponse,
+        tags=["game"],
+    )
+    def list_game_demo_saves(
+        _session: GuestSession = Depends(require_guest_session),
+    ) -> DemoSavesResponse:
+        """List built-in fixed unverified demo saves for jumping to any Act via POST /game/import."""
+        return game.list_demo_saves()
+
+    # --- Game 2: Kali Linux Lab (in-memory wargame, separate tables, same guest session) ---
+
+    @application.get(
+        "/game/kali/levels",
+        response_model=KaliLevelsResponse,
+        tags=["game"],
+    )
+    def list_kali_lab_levels(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> KaliLevelsResponse:
+        return game.list_kali_levels(session=session)
+
+    @application.get(
+        "/game/kali/levels/{level_id}",
+        response_model=KaliPublicLevelInfo,
+        tags=["game"],
+    )
+    def get_kali_lab_level(
+        level_id: str,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> KaliPublicLevelInfo:
+        try:
+            return game.get_kali_level_public(level_id, session=session)
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @application.post(
+        "/game/kali/terminal",
+        response_model=KaliTerminalResponse,
+        tags=["game"],
+    )
+    def run_kali_lab_terminal(
+        payload: KaliTerminalRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> KaliTerminalResponse:
+        try:
+            res = game.run_kali_terminal(
+                session=session,
+                level_id=payload.level_id,
+                command=payload.command,
+                cwd=payload.cwd,
+                is_root=payload.is_root,
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except TerminalRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+        return KaliTerminalResponse(
+            output=res.output,
+            truncated=res.truncated,
+            ok=res.ok,
+            cwd=res.cwd,
+            is_root=res.is_root,
+        )
+
+    @application.post(
+        "/game/kali/hint",
+        response_model=HintResponse,
+        tags=["game"],
+    )
+    def reveal_kali_lab_hint(
+        payload: KaliLevelIdRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> HintResponse:
+        try:
+            return game.reveal_kali_hint(session=session, level_id=payload.level_id)
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    @application.post(
+        "/game/kali/submit",
+        response_model=KaliSubmitResponse,
+        tags=["game"],
+    )
+    def submit_kali_lab_answer(
+        payload: KaliSubmitRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> KaliSubmitResponse:
+        try:
+            return game.submit_kali_answer(
+                session=session,
+                level_id=payload.level_id,
+                raw_answer=payload.answer,
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except AnswerRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
 
     # --- Phase 6: Serve Built React Dashboard from FastAPI ---
     dist_root = dashboard_dist_dir or (

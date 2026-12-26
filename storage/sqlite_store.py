@@ -27,6 +27,8 @@ from ai_service.models import (
     SuppressionRule,
 )
 from collector.schema import SentinelEvent, ServiceName
+from game.answer_key import compute_mission_stars
+from game.schemas import GuestCapacityReachedError, GuestSession
 
 _WORD_CHAR_RE = re.compile(r"\w", re.UNICODE)
 
@@ -75,10 +77,10 @@ class SQLiteEventStore:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        conn = sqlite3.connect(self.db_path, timeout=15.0)
         conn.row_factory = sqlite3.Row
         try:
-            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA busy_timeout=15000;")
             conn.execute("PRAGMA synchronous=NORMAL;")
             conn.execute("PRAGMA foreign_keys=ON;")
             yield conn
@@ -107,6 +109,7 @@ class SQLiteEventStore:
     def init_db(self) -> None:
         """Create tables, indexes, FTS5 virtual table, triggers, and checkpoint store."""
         with self._connect() as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
             self.ensure_fts5_available(conn)
             with conn:
                 conn.execute(
@@ -343,6 +346,212 @@ class SQLiteEventStore:
                 )
                 conn.execute(
                     "CREATE INDEX IF NOT EXISTS idx_rl_recorded_at ON rate_limited_alerts(recorded_at);"
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_guest_sessions (
+                        session_hash TEXT PRIMARY KEY,
+                        created_at TEXT NOT NULL,
+                        last_seen_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    );
+                    """
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_game_sessions_expires ON game_guest_sessions(expires_at);"
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_answer_attempts (
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        total_attempts INTEGER NOT NULL DEFAULT 0,
+                        last_attempt_at TEXT NOT NULL,
+                        PRIMARY KEY (session_hash, mission_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_answer_rate_events (
+                        attempt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        attempted_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_game_rate_lookup
+                    ON game_answer_rate_events(session_hash, mission_id, attempted_at);
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_terminal_usage (
+                        session_hash TEXT PRIMARY KEY,
+                        total_commands INTEGER NOT NULL DEFAULT 0,
+                        last_command_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_terminal_rate_events (
+                        cmd_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_hash TEXT NOT NULL,
+                        executed_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_game_term_rate_lookup
+                    ON game_terminal_rate_events(session_hash, executed_at);
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_terminal_mission_usage (
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        total_commands INTEGER NOT NULL DEFAULT 0,
+                        last_command_at TEXT NOT NULL,
+                        PRIMARY KEY (session_hash, mission_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_guest_progress (
+                        session_hash TEXT PRIMARY KEY,
+                        current_unlocked_level INTEGER NOT NULL DEFAULT 1,
+                        total_xp INTEGER NOT NULL DEFAULT 0,
+                        updated_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_mission_progress (
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        level_number INTEGER NOT NULL,
+                        completed INTEGER NOT NULL DEFAULT 0,
+                        xp_awarded INTEGER NOT NULL DEFAULT 0,
+                        best_stars INTEGER NOT NULL DEFAULT 0,
+                        wrong_attempts INTEGER NOT NULL DEFAULT 0,
+                        hints_revealed INTEGER NOT NULL DEFAULT 0,
+                        first_completed_at TEXT,
+                        last_attempt_at TEXT,
+                        PRIMARY KEY (session_hash, mission_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_guest_unverified_progress (
+                        session_hash TEXT PRIMARY KEY,
+                        unverified_unlocked_level INTEGER NOT NULL DEFAULT 1,
+                        unverified_total_xp INTEGER NOT NULL DEFAULT 0,
+                        updated_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_mission_unverified_progress (
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        level_number INTEGER NOT NULL,
+                        completed INTEGER NOT NULL DEFAULT 0,
+                        best_stars INTEGER NOT NULL DEFAULT 0,
+                        hints_used INTEGER NOT NULL DEFAULT 0,
+                        xp_value INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (session_hash, mission_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_transfer_rate_events (
+                        event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_hash TEXT NOT NULL,
+                        action TEXT NOT NULL,
+                        occurred_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_game_transfer_rate_lookup
+                    ON game_transfer_rate_events(session_hash, action, occurred_at);
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_kali_progress (
+                        session_hash TEXT PRIMARY KEY,
+                        current_unlocked_level INTEGER NOT NULL DEFAULT 1,
+                        total_xp INTEGER NOT NULL DEFAULT 0,
+                        updated_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_kali_level_progress (
+                        session_hash TEXT NOT NULL,
+                        level_id TEXT NOT NULL,
+                        level_number INTEGER NOT NULL,
+                        completed INTEGER NOT NULL DEFAULT 0,
+                        xp_awarded INTEGER NOT NULL DEFAULT 0,
+                        best_stars INTEGER NOT NULL DEFAULT 0,
+                        wrong_attempts INTEGER NOT NULL DEFAULT 0,
+                        hints_revealed INTEGER NOT NULL DEFAULT 0,
+                        commands_used INTEGER NOT NULL DEFAULT 0,
+                        first_completed_at TEXT,
+                        last_attempt_at TEXT,
+                        PRIMARY KEY (session_hash, level_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
                 )
 
     @staticmethod
@@ -1647,3 +1856,1273 @@ class SQLiteEventStore:
         if cur.rowcount == 0:
             return None
         return self.get_suppression_by_id(suppression_id)
+
+    # --- Phase 10: Guest Sessions & Game Attempt Counts (Zero PII, Zero Raw Answers) ---
+
+    @staticmethod
+    def _row_to_guest_session(row: sqlite3.Row) -> GuestSession:
+        return GuestSession(
+            session_hash=row["session_hash"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+            last_seen_at=datetime.fromisoformat(row["last_seen_at"]),
+            expires_at=datetime.fromisoformat(row["expires_at"]),
+        )
+
+    def cleanup_expired_guest_sessions(
+        self, *, now: datetime | None = None
+    ) -> int:
+        """Delete expired guest sessions and cascaded attempt records."""
+        now_dt = now or datetime.now(timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        with self._connect() as conn:
+            with conn:
+                cur = conn.execute(
+                    "DELETE FROM game_guest_sessions WHERE expires_at <= ?;",
+                    (now_str,),
+                )
+                return int(cur.rowcount or 0)
+
+    def count_active_guest_sessions(
+        self, *, now: datetime | None = None
+    ) -> int:
+        """Count non-expired guest sessions cleanly."""
+        now_dt = now or datetime.now(timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM game_guest_sessions WHERE expires_at > ?;",
+                (now_str,),
+            ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def create_guest_session(
+        self,
+        *,
+        session_hash: str,
+        ttl_hours: float,
+        max_active_guests: int,
+        replace_session_hash: str | None = None,
+        now: datetime | None = None,
+    ) -> GuestSession:
+        """Clean expired guests, enforce capacity cap atomically, and store hashed session."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        expires_dt = now_dt + timedelta(hours=ttl_hours)
+
+        now_str = _format_utc_ts(now_dt)
+        expires_str = _format_utc_ts(expires_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    "DELETE FROM game_guest_sessions WHERE expires_at <= ?;",
+                    (now_str,),
+                )
+                if replace_session_hash:
+                    conn.execute(
+                        "DELETE FROM game_guest_sessions WHERE session_hash = ?;",
+                        (replace_session_hash,),
+                    )
+                count_row = conn.execute(
+                    "SELECT COUNT(*) FROM game_guest_sessions WHERE expires_at > ?;",
+                    (now_str,),
+                ).fetchone()
+                active_count = int(count_row[0]) if count_row is not None else 0
+                if active_count >= max_active_guests:
+                    raise GuestCapacityReachedError(
+                        "Active guest session limit reached. Please try again later."
+                    )
+                conn.execute(
+                    """
+                    INSERT INTO game_guest_sessions (
+                        session_hash, created_at, last_seen_at, expires_at
+                    )
+                    VALUES (?, ?, ?, ?);
+                    """,
+                    (session_hash, now_str, now_str, expires_str),
+                )
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+
+        return GuestSession(
+            session_hash=session_hash,
+            created_at=now_dt,
+            last_seen_at=now_dt,
+            expires_at=expires_dt,
+        )
+
+    def get_and_touch_guest_session(
+        self, session_hash: str, *, now: datetime | None = None
+    ) -> GuestSession | None:
+        """Fetch non-expired session by hash, purge if expired, and update last_seen_at."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                row = conn.execute(
+                    "SELECT * FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if row is None:
+                    conn.commit()
+                    return None
+                if row["expires_at"] <= now_str:
+                    conn.execute(
+                        "DELETE FROM game_guest_sessions WHERE expires_at <= ?;",
+                        (now_str,),
+                    )
+                    conn.commit()
+                    return None
+                conn.execute(
+                    "UPDATE game_guest_sessions SET last_seen_at = ? WHERE session_hash = ?;",
+                    (now_str, session_hash),
+                )
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+
+        return GuestSession(
+            session_hash=row["session_hash"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+            last_seen_at=now_dt,
+            expires_at=datetime.fromisoformat(row["expires_at"]),
+        )
+
+    def delete_guest_session(self, session_hash: str) -> bool:
+        """Delete guest session and cascaded game attempts."""
+        with self._connect() as conn:
+            with conn:
+                cur = conn.execute(
+                    "DELETE FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                )
+                return bool(cur.rowcount and cur.rowcount > 0)
+
+    def record_mission_attempt_if_allowed(
+        self,
+        *,
+        session_hash: str,
+        mission_id: str,
+        max_attempts_per_minute: int,
+        window_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> tuple[bool, int, int]:
+        """Check per-guest/per-mission rate window and increment count (stores no answers).
+
+        Returns (allowed, retry_after_seconds, window_attempts).
+        """
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        cutoff_dt = now_dt - timedelta(seconds=window_seconds)
+        cutoff_str = _format_utc_ts(cutoff_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return False, window_seconds, 0
+
+                conn.execute(
+                    """
+                    DELETE FROM game_answer_rate_events
+                    WHERE session_hash = ? AND mission_id = ? AND attempted_at < ?;
+                    """,
+                    (session_hash, mission_id, cutoff_str),
+                )
+                window_rows = conn.execute(
+                    """
+                    SELECT attempted_at FROM game_answer_rate_events
+                    WHERE session_hash = ? AND mission_id = ?
+                    ORDER BY attempted_at ASC;
+                    """,
+                    (session_hash, mission_id),
+                ).fetchall()
+                current_count = len(window_rows)
+                if current_count >= max_attempts_per_minute:
+                    oldest_dt = datetime.fromisoformat(window_rows[0]["attempted_at"])
+                    elapsed = max(0.0, (now_dt - oldest_dt).total_seconds())
+                    retry_after = max(1, int(window_seconds - elapsed) + 1)
+                    conn.commit()
+                    return False, retry_after, current_count
+
+                conn.execute(
+                    """
+                    INSERT INTO game_answer_rate_events (
+                        session_hash, mission_id, attempted_at
+                    )
+                    VALUES (?, ?, ?);
+                    """,
+                    (session_hash, mission_id, now_str),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO game_answer_attempts (
+                        session_hash, mission_id, total_attempts, last_attempt_at
+                    )
+                    VALUES (?, ?, 1, ?)
+                    ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                        total_attempts = game_answer_attempts.total_attempts + 1,
+                        last_attempt_at = excluded.last_attempt_at;
+                    """,
+                    (session_hash, mission_id, now_str),
+                )
+                conn.commit()
+                return True, 0, current_count + 1
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def get_mission_attempt_count(self, session_hash: str, mission_id: str) -> int:
+        """Return cumulative integer attempt count for one guest and mission."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT total_attempts FROM game_answer_attempts
+                WHERE session_hash = ? AND mission_id = ?;
+                """,
+                (session_hash, mission_id),
+            ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def record_terminal_command_if_allowed(
+        self,
+        *,
+        session_hash: str,
+        mission_id: str = "default",
+        max_commands_per_minute: int,
+        max_commands_per_mission: int = 150,
+        max_total_commands: int,
+        window_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> tuple[bool, int, int, str]:
+        """Enforce per-minute, per-mission, and session terminal caps (zero commands logged).
+
+        Returns (allowed, retry_after_seconds, total_session_commands, reason).
+        """
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        cutoff_dt = now_dt - timedelta(seconds=window_seconds)
+        cutoff_str = _format_utc_ts(cutoff_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return False, window_seconds, 0, "invalid_session"
+
+                usage_row = conn.execute(
+                    "SELECT total_commands FROM game_terminal_usage WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                total_cmds = int(usage_row["total_commands"]) if usage_row is not None else 0
+                if total_cmds >= max_total_commands:
+                    exp_dt = datetime.fromisoformat(sess_row["expires_at"])
+                    retry_after = max(1, int((exp_dt - now_dt).total_seconds()))
+                    conn.commit()
+                    return False, retry_after, total_cmds, "session_cap"
+
+                m_usage_row = conn.execute(
+                    """
+                    SELECT total_commands FROM game_terminal_mission_usage
+                    WHERE session_hash = ? AND mission_id = ?;
+                    """,
+                    (session_hash, mission_id),
+                ).fetchone()
+                mission_cmds = int(m_usage_row["total_commands"]) if m_usage_row is not None else 0
+                if mission_cmds >= max_commands_per_mission:
+                    exp_dt = datetime.fromisoformat(sess_row["expires_at"])
+                    retry_after = max(1, int((exp_dt - now_dt).total_seconds()))
+                    conn.commit()
+                    return False, retry_after, total_cmds, "mission_cap"
+
+                conn.execute(
+                    """
+                    DELETE FROM game_terminal_rate_events
+                    WHERE session_hash = ? AND executed_at < ?;
+                    """,
+                    (session_hash, cutoff_str),
+                )
+                rate_rows = conn.execute(
+                    """
+                    SELECT executed_at FROM game_terminal_rate_events
+                    WHERE session_hash = ?
+                    ORDER BY executed_at ASC;
+                    """,
+                    (session_hash,),
+                ).fetchall()
+                if len(rate_rows) >= max_commands_per_minute:
+                    oldest_dt = datetime.fromisoformat(rate_rows[0]["executed_at"])
+                    elapsed = max(0.0, (now_dt - oldest_dt).total_seconds())
+                    retry_after = max(1, int(window_seconds - elapsed) + 1)
+                    conn.commit()
+                    return False, retry_after, total_cmds, "rate_limit"
+
+                conn.execute(
+                    """
+                    INSERT INTO game_terminal_rate_events (session_hash, executed_at)
+                    VALUES (?, ?);
+                    """,
+                    (session_hash, now_str),
+                )
+                new_total = total_cmds + 1
+                conn.execute(
+                    """
+                    INSERT INTO game_terminal_usage (
+                        session_hash, total_commands, last_command_at
+                    )
+                    VALUES (?, 1, ?)
+                    ON CONFLICT(session_hash) DO UPDATE SET
+                        total_commands = game_terminal_usage.total_commands + 1,
+                        last_command_at = excluded.last_command_at;
+                    """,
+                    (session_hash, now_str),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO game_terminal_mission_usage (
+                        session_hash, mission_id, total_commands, last_command_at
+                    )
+                    VALUES (?, ?, 1, ?)
+                    ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                        total_commands = game_terminal_mission_usage.total_commands + 1,
+                        last_command_at = excluded.last_command_at;
+                    """,
+                    (session_hash, mission_id, now_str),
+                )
+                conn.commit()
+                return True, 0, new_total, "ok"
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def get_terminal_command_count(self, session_hash: str) -> int:
+        """Return cumulative integer terminal command count for one guest session."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT total_commands FROM game_terminal_usage WHERE session_hash = ?;",
+                (session_hash,),
+            ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def get_terminal_mission_command_count(
+        self, session_hash: str, mission_id: str
+    ) -> int:
+        """Return cumulative integer terminal command count for one guest and mission."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT total_commands FROM game_terminal_mission_usage
+                WHERE session_hash = ? AND mission_id = ?;
+                """,
+                (session_hash, mission_id),
+            ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def get_guest_unlocked_level(self, session_hash: str) -> int:
+        """Return effective unlocked level = max(verified, unverified), default 1."""
+        with self._connect() as conn:
+            gp = conn.execute(
+                "SELECT current_unlocked_level FROM game_guest_progress WHERE session_hash = ?;",
+                (session_hash,),
+            ).fetchone()
+            up = conn.execute(
+                "SELECT unverified_unlocked_level FROM game_guest_unverified_progress WHERE session_hash = ?;",
+                (session_hash,),
+            ).fetchone()
+        verified_lvl = int(gp[0]) if gp is not None else 1
+        unverified_lvl = int(up[0]) if up is not None else 1
+        return max(verified_lvl, unverified_lvl)
+
+    def get_guest_unverified_snapshot(
+        self, session_hash: str
+    ) -> tuple[int, int, dict[str, dict[str, Any]]]:
+        """Return (unverified_unlocked_level, unverified_total_xp, per_mission_unverified)."""
+        with self._connect() as conn:
+            up = conn.execute(
+                """
+                SELECT unverified_unlocked_level, unverified_total_xp
+                FROM game_guest_unverified_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchone()
+            unv_unlocked = int(up["unverified_unlocked_level"]) if up is not None else 1
+            unv_xp = int(up["unverified_total_xp"]) if up is not None else 0
+            rows = conn.execute(
+                """
+                SELECT mission_id, level_number, completed, best_stars, hints_used, xp_value
+                FROM game_mission_unverified_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchall()
+        per_unv: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            per_unv[row["mission_id"]] = {
+                "level_number": int(row["level_number"]),
+                "completed": bool(row["completed"]),
+                "best_stars": int(row["best_stars"]),
+                "hints_used": int(row["hints_used"]),
+                "xp_value": int(row["xp_value"]),
+            }
+        return unv_unlocked, unv_xp, per_unv
+
+    def record_transfer_if_allowed(
+        self,
+        *,
+        session_hash: str,
+        action: str,
+        max_per_minute: int,
+        window_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> tuple[bool, int, str]:
+        """Rate-limit progress export/import per guest without storing file contents."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        cutoff_str = _format_utc_ts(now_dt - timedelta(seconds=window_seconds))
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return False, window_seconds, "invalid_session"
+
+                conn.execute(
+                    """
+                    DELETE FROM game_transfer_rate_events
+                    WHERE session_hash = ? AND action = ? AND occurred_at < ?;
+                    """,
+                    (session_hash, action, cutoff_str),
+                )
+                rows = conn.execute(
+                    """
+                    SELECT occurred_at FROM game_transfer_rate_events
+                    WHERE session_hash = ? AND action = ?
+                    ORDER BY occurred_at ASC;
+                    """,
+                    (session_hash, action),
+                ).fetchall()
+                if len(rows) >= max_per_minute:
+                    oldest_dt = datetime.fromisoformat(rows[0]["occurred_at"])
+                    elapsed = max(0.0, (now_dt - oldest_dt).total_seconds())
+                    retry_after = max(1, int(window_seconds - elapsed) + 1)
+                    conn.commit()
+                    return False, retry_after, "rate_limit"
+
+                conn.execute(
+                    """
+                    INSERT INTO game_transfer_rate_events (session_hash, action, occurred_at)
+                    VALUES (?, ?, ?);
+                    """,
+                    (session_hash, action, now_str),
+                )
+                conn.commit()
+                return True, 0, "ok"
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def import_unverified_progress(
+        self,
+        *,
+        session_hash: str,
+        levels: tuple[dict[str, Any], ...],
+        unverified_unlocked_level: int,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Atomically persist validated unverified progress without touching verified progress/XP."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return {"status": "invalid_session"}
+
+                gp = conn.execute(
+                    """
+                    SELECT current_unlocked_level, total_xp
+                    FROM game_guest_progress
+                    WHERE session_hash = ?;
+                    """,
+                    (session_hash,),
+                ).fetchone()
+                ver_unlocked = int(gp["current_unlocked_level"]) if gp is not None else 1
+                ver_total_xp = int(gp["total_xp"]) if gp is not None else 0
+
+                ver_rows = conn.execute(
+                    """
+                    SELECT mission_id, completed
+                    FROM game_mission_progress
+                    WHERE session_hash = ?;
+                    """,
+                    (session_hash,),
+                ).fetchall()
+                verified_completed_ids = {
+                    r["mission_id"] for r in ver_rows if int(r["completed"]) == 1
+                }
+
+                up = conn.execute(
+                    """
+                    SELECT unverified_unlocked_level
+                    FROM game_guest_unverified_progress
+                    WHERE session_hash = ?;
+                    """,
+                    (session_hash,),
+                ).fetchone()
+                prev_unv_unlocked = int(up["unverified_unlocked_level"]) if up is not None else 1
+                new_unv_unlocked = max(prev_unv_unlocked, int(unverified_unlocked_level))
+
+                imported_count = 0
+                skipped_verified = 0
+                for item in levels:
+                    mid = item["mission_id"]
+                    if not item["completed"]:
+                        continue
+                    if mid in verified_completed_ids:
+                        skipped_verified += 1
+                        continue
+                    conn.execute(
+                        """
+                        INSERT INTO game_mission_unverified_progress (
+                            session_hash, mission_id, level_number,
+                            completed, best_stars, hints_used, xp_value
+                        )
+                        VALUES (?, ?, ?, 1, ?, ?, ?)
+                        ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                            completed = 1,
+                            best_stars = MAX(game_mission_unverified_progress.best_stars, excluded.best_stars),
+                            hints_used = game_mission_unverified_progress.hints_used,
+                            xp_value = excluded.xp_value;
+                        """,
+                        (
+                            session_hash,
+                            mid,
+                            int(item["level_number"]),
+                            int(item["best_stars"]),
+                            int(item["hints_used"]),
+                            int(item["xp_value"]),
+                        ),
+                    )
+                    imported_count += 1
+
+                # Recompute unverified XP strictly from unverified-only completions.
+                xp_row = conn.execute(
+                    """
+                    SELECT COALESCE(SUM(xp_value), 0)
+                    FROM game_mission_unverified_progress
+                    WHERE session_hash = ? AND completed = 1;
+                    """,
+                    (session_hash,),
+                ).fetchone()
+                new_unv_xp = int(xp_row[0]) if xp_row is not None else 0
+
+                conn.execute(
+                    """
+                    INSERT INTO game_guest_unverified_progress (
+                        session_hash, unverified_unlocked_level, unverified_total_xp, updated_at
+                    )
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(session_hash) DO UPDATE SET
+                        unverified_unlocked_level = MAX(
+                            game_guest_unverified_progress.unverified_unlocked_level,
+                            excluded.unverified_unlocked_level
+                        ),
+                        unverified_total_xp = excluded.unverified_total_xp,
+                        updated_at = excluded.updated_at;
+                    """,
+                    (session_hash, new_unv_unlocked, new_unv_xp, now_str),
+                )
+                conn.commit()
+                return {
+                    "status": "ok",
+                    "imported_levels_count": imported_count,
+                    "skipped_verified_count": skipped_verified,
+                    "unverified_unlocked_level": new_unv_unlocked,
+                    "effective_unlocked_level": max(ver_unlocked, new_unv_unlocked),
+                    "verified_total_xp": ver_total_xp,
+                    "unverified_total_xp": new_unv_xp,
+                }
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def get_guest_progress_snapshot(
+        self, session_hash: str
+    ) -> tuple[int, int, dict[str, dict[str, Any]]]:
+        """Return (current_unlocked_level, total_xp, per_mission_integer_state)."""
+        with self._connect() as conn:
+            gp = conn.execute(
+                """
+                SELECT current_unlocked_level, total_xp
+                FROM game_guest_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchone()
+            current_unlocked = int(gp["current_unlocked_level"]) if gp is not None else 1
+            total_xp = int(gp["total_xp"]) if gp is not None else 0
+
+            mission_rows = conn.execute(
+                """
+                SELECT mission_id, level_number, completed, xp_awarded, best_stars,
+                       wrong_attempts, hints_revealed, first_completed_at
+                FROM game_mission_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchall()
+            term_rows = conn.execute(
+                """
+                SELECT mission_id, total_commands
+                FROM game_terminal_mission_usage
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchall()
+
+        term_by_mission = {r["mission_id"]: int(r["total_commands"]) for r in term_rows}
+        per_mission: dict[str, dict[str, Any]] = {}
+        for row in mission_rows:
+            mid = row["mission_id"]
+            per_mission[mid] = {
+                "completed": bool(row["completed"]),
+                "xp_awarded": int(row["xp_awarded"]),
+                "best_stars": int(row["best_stars"]),
+                "wrong_attempts": int(row["wrong_attempts"]),
+                "hints_revealed": int(row["hints_revealed"]),
+                "terminal_commands_used": term_by_mission.get(mid, 0),
+                "first_completed_at": (
+                    datetime.fromisoformat(row["first_completed_at"])
+                    if row["first_completed_at"]
+                    else None
+                ),
+            }
+        for mid, cnt in term_by_mission.items():
+            if mid not in per_mission:
+                per_mission[mid] = {
+                    "completed": False,
+                    "xp_awarded": 0,
+                    "best_stars": 0,
+                    "wrong_attempts": 0,
+                    "hints_revealed": 0,
+                    "terminal_commands_used": cnt,
+                    "first_completed_at": None,
+                }
+        return current_unlocked, total_xp, per_mission
+
+    def reveal_next_mission_hint(
+        self,
+        *,
+        session_hash: str,
+        mission_id: str,
+        level_number: int,
+        max_hints: int = 3,
+        now: datetime | None = None,
+    ) -> tuple[str, int, int]:
+        """Atomically reveal the next unrevealed static hint tier for an unlocked mission.
+
+        Returns (status, hints_revealed, remaining_hints) where status is
+        'ok', 'all_revealed', 'locked', or 'invalid_session'.
+        """
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return "invalid_session", 0, 0
+
+                gp = conn.execute(
+                    "SELECT current_unlocked_level FROM game_guest_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                up = conn.execute(
+                    "SELECT unverified_unlocked_level FROM game_guest_unverified_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                unlocked_level = max(
+                    int(gp["current_unlocked_level"]) if gp is not None else 1,
+                    int(up["unverified_unlocked_level"]) if up is not None else 1,
+                )
+                if level_number > unlocked_level:
+                    conn.rollback()
+                    return "locked", 0, 0
+
+                mp = conn.execute(
+                    """
+                    SELECT hints_revealed FROM game_mission_progress
+                    WHERE session_hash = ? AND mission_id = ?;
+                    """,
+                    (session_hash, mission_id),
+                ).fetchone()
+                current_hints = int(mp["hints_revealed"]) if mp is not None else 0
+                if current_hints >= max_hints:
+                    conn.commit()
+                    return "all_revealed", current_hints, 0
+
+                new_hints = current_hints + 1
+                conn.execute(
+                    """
+                    INSERT INTO game_mission_progress (
+                        session_hash, mission_id, level_number, hints_revealed, last_attempt_at
+                    )
+                    VALUES (?, ?, ?, 1, ?)
+                    ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                        hints_revealed = game_mission_progress.hints_revealed + 1,
+                        last_attempt_at = excluded.last_attempt_at;
+                    """,
+                    (session_hash, mission_id, level_number, now_str),
+                )
+                conn.commit()
+                return "ok", new_hints, max(0, max_hints - new_hints)
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def record_mission_answer_outcome(
+        self,
+        *,
+        session_hash: str,
+        mission_id: str,
+        level_number: int,
+        mission_xp: int,
+        total_levels: int,
+        is_correct: bool,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Atomically record answer result, enforce unlock/single-XP reward, calculate stars, and unlock next level."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess_row = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess_row is None or sess_row["expires_at"] <= now_str:
+                    conn.rollback()
+                    return {"status": "invalid_session"}
+
+                gp = conn.execute(
+                    """
+                    SELECT current_unlocked_level, total_xp
+                    FROM game_guest_progress
+                    WHERE session_hash = ?;
+                    """,
+                    (session_hash,),
+                ).fetchone()
+                up = conn.execute(
+                    "SELECT unverified_unlocked_level FROM game_guest_unverified_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                ver_unlocked = int(gp["current_unlocked_level"]) if gp is not None else 1
+                unv_unlocked = int(up["unverified_unlocked_level"]) if up is not None else 1
+                unlocked_level = max(ver_unlocked, unv_unlocked)
+                total_xp = int(gp["total_xp"]) if gp is not None else 0
+
+                if level_number > unlocked_level:
+                    conn.rollback()
+                    return {"status": "locked", "current_unlocked_level": unlocked_level}
+
+                mp = conn.execute(
+                    """
+                    SELECT completed, xp_awarded, best_stars, wrong_attempts, hints_revealed
+                    FROM game_mission_progress
+                    WHERE session_hash = ? AND mission_id = ?;
+                    """,
+                    (session_hash, mission_id),
+                ).fetchone()
+                completed = int(mp["completed"]) if mp is not None else 0
+                best_stars = int(mp["best_stars"]) if mp is not None else 0
+                wrong_attempts = int(mp["wrong_attempts"]) if mp is not None else 0
+                hints_revealed = int(mp["hints_revealed"]) if mp is not None else 0
+
+                if not is_correct:
+                    conn.execute(
+                        """
+                        INSERT INTO game_mission_progress (
+                            session_hash, mission_id, level_number, wrong_attempts, last_attempt_at
+                        )
+                        VALUES (?, ?, ?, 1, ?)
+                        ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                            wrong_attempts = game_mission_progress.wrong_attempts + 1,
+                            last_attempt_at = excluded.last_attempt_at;
+                        """,
+                        (session_hash, mission_id, level_number, now_str),
+                    )
+                    conn.commit()
+                    return {
+                        "status": "incorrect",
+                        "xp_earned": 0,
+                        "total_xp": total_xp,
+                        "stars_earned": 0,
+                        "best_stars": best_stars,
+                        "next_unlocked_level": None,
+                        "current_unlocked_level": unlocked_level,
+                    }
+
+                attempt_stars = compute_mission_stars(
+                    hints_revealed=hints_revealed,
+                    wrong_attempts=wrong_attempts,
+                )
+                if completed == 0:
+                    new_total_xp = total_xp + mission_xp
+                    next_unlocked = (
+                        level_number + 1 if level_number < total_levels else None
+                    )
+                    new_unlocked_level = max(
+                        ver_unlocked,
+                        next_unlocked if next_unlocked is not None else total_levels,
+                    )
+                    # Promote level cleanly out of unverified table if it was imported earlier.
+                    conn.execute(
+                        """
+                        DELETE FROM game_mission_unverified_progress
+                        WHERE session_hash = ? AND mission_id = ?;
+                        """,
+                        (session_hash, mission_id),
+                    )
+                    rem_unv_row = conn.execute(
+                        """
+                        SELECT COALESCE(SUM(xp_value), 0)
+                        FROM game_mission_unverified_progress
+                        WHERE session_hash = ? AND completed = 1;
+                        """,
+                        (session_hash,),
+                    ).fetchone()
+                    rem_unv_xp = int(rem_unv_row[0]) if rem_unv_row is not None else 0
+                    conn.execute(
+                        """
+                        UPDATE game_guest_unverified_progress
+                        SET unverified_total_xp = ?, updated_at = ?
+                        WHERE session_hash = ?;
+                        """,
+                        (rem_unv_xp, now_str, session_hash),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO game_mission_progress (
+                            session_hash, mission_id, level_number,
+                            completed, xp_awarded, best_stars,
+                            first_completed_at, last_attempt_at
+                        )
+                        VALUES (?, ?, ?, 1, ?, ?, ?, ?)
+                        ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                            completed = 1,
+                            xp_awarded = excluded.xp_awarded,
+                            best_stars = MAX(game_mission_progress.best_stars, excluded.best_stars),
+                            first_completed_at = COALESCE(
+                                game_mission_progress.first_completed_at,
+                                excluded.first_completed_at
+                            ),
+                            last_attempt_at = excluded.last_attempt_at;
+                        """,
+                        (
+                            session_hash,
+                            mission_id,
+                            level_number,
+                            mission_xp,
+                            attempt_stars,
+                            now_str,
+                            now_str,
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO game_guest_progress (
+                            session_hash, current_unlocked_level, total_xp, updated_at
+                        )
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT(session_hash) DO UPDATE SET
+                            current_unlocked_level = MAX(
+                                game_guest_progress.current_unlocked_level,
+                                excluded.current_unlocked_level
+                            ),
+                            total_xp = game_guest_progress.total_xp + ?,
+                            updated_at = excluded.updated_at;
+                        """,
+                        (session_hash, new_unlocked_level, new_total_xp, now_str, mission_xp),
+                    )
+                    conn.commit()
+                    return {
+                        "status": "correct",
+                        "newly_completed": True,
+                        "xp_earned": mission_xp,
+                        "total_xp": new_total_xp,
+                        "stars_earned": attempt_stars,
+                        "best_stars": attempt_stars,
+                        "next_unlocked_level": next_unlocked,
+                        "current_unlocked_level": max(new_unlocked_level, unv_unlocked),
+                    }
+
+                # Already solved earlier (or concurrent duplicate submission): award 0 XP and retain best stars.
+                new_best = max(best_stars, attempt_stars)
+                conn.execute(
+                    """
+                    UPDATE game_mission_progress
+                    SET best_stars = ?, last_attempt_at = ?
+                    WHERE session_hash = ? AND mission_id = ?;
+                    """,
+                    (new_best, now_str, session_hash, mission_id),
+                )
+                conn.commit()
+                return {
+                    "status": "correct",
+                    "newly_completed": False,
+                    "xp_earned": 0,
+                    "total_xp": total_xp,
+                    "stars_earned": new_best,
+                    "best_stars": new_best,
+                    "next_unlocked_level": None,
+                    "current_unlocked_level": unlocked_level,
+                }
+            except BaseException:
+                conn.rollback()
+                raise
+
+    # --- Game 2: Kali Linux Lab (separate tables, ON DELETE CASCADE with guest session) ---
+
+    def get_kali_progress_snapshot(
+        self, session_hash: str
+    ) -> tuple[int, int, dict[str, dict[str, Any]]]:
+        """Return (unlocked_level, total_xp, level_id -> stats) for Kali Linux Lab."""
+        with self._connect() as conn:
+            hdr = conn.execute(
+                """
+                SELECT current_unlocked_level, total_xp
+                FROM game_kali_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchone()
+            unlocked = int(hdr["current_unlocked_level"]) if hdr is not None else 1
+            total_xp = int(hdr["total_xp"]) if hdr is not None else 0
+            rows = conn.execute(
+                """
+                SELECT level_id, level_number, completed, xp_awarded,
+                       best_stars, wrong_attempts, hints_revealed, commands_used,
+                       first_completed_at
+                FROM game_kali_level_progress
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchall()
+        by_id: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            by_id[str(r["level_id"])] = {
+                "level_number": int(r["level_number"]),
+                "completed": bool(r["completed"]),
+                "xp_awarded": int(r["xp_awarded"]),
+                "best_stars": int(r["best_stars"]),
+                "wrong_attempts": int(r["wrong_attempts"]),
+                "hints_revealed": int(r["hints_revealed"]),
+                "commands_used": int(r["commands_used"]),
+                "first_completed_at": r["first_completed_at"],
+            }
+        return unlocked, total_xp, by_id
+
+    def increment_kali_command_count(
+        self,
+        *,
+        session_hash: str,
+        level_id: str,
+        level_number: int,
+        now: datetime | None = None,
+    ) -> int:
+        """Increment integer-only command counter (never stores command text)."""
+        now_dt = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
+        now_str = now_dt.isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO game_kali_level_progress (
+                    session_hash, level_id, level_number, commands_used, last_attempt_at
+                )
+                VALUES (?, ?, ?, 1, ?)
+                ON CONFLICT(session_hash, level_id) DO UPDATE SET
+                    commands_used = game_kali_level_progress.commands_used + 1,
+                    last_attempt_at = excluded.last_attempt_at;
+                """,
+                (session_hash, level_id, level_number, now_str),
+            )
+            row = conn.execute(
+                """
+                SELECT commands_used FROM game_kali_level_progress
+                WHERE session_hash = ? AND level_id = ?;
+                """,
+                (session_hash, level_id),
+            ).fetchone()
+            return int(row["commands_used"]) if row is not None else 1
+
+    def reveal_next_kali_hint(
+        self,
+        *,
+        session_hash: str,
+        level_id: str,
+        level_number: int,
+        total_hints: int = 3,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Atomically advance revealed Kali hint tier (1 -> 2 -> 3)."""
+        now_dt = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
+        now_str = now_dt.isoformat()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess is None or datetime.fromisoformat(str(sess["expires_at"])).astimezone(timezone.utc) <= now_dt:
+                    conn.rollback()
+                    return {"status": "invalid_session"}
+                hdr = conn.execute(
+                    "SELECT current_unlocked_level FROM game_kali_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                unlocked = int(hdr["current_unlocked_level"]) if hdr is not None else 1
+                if level_number > unlocked:
+                    conn.rollback()
+                    return {"status": "locked"}
+                row = conn.execute(
+                    """
+                    SELECT hints_revealed FROM game_kali_level_progress
+                    WHERE session_hash = ? AND level_id = ?;
+                    """,
+                    (session_hash, level_id),
+                ).fetchone()
+                current = int(row["hints_revealed"]) if row is not None else 0
+                if current >= total_hints:
+                    conn.commit()
+                    return {
+                        "status": "exhausted",
+                        "hints_revealed": current,
+                        "tier": None,
+                    }
+                next_tier = current + 1
+                conn.execute(
+                    """
+                    INSERT INTO game_kali_level_progress (
+                        session_hash, level_id, level_number, hints_revealed, last_attempt_at
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(session_hash, level_id) DO UPDATE SET
+                        hints_revealed = excluded.hints_revealed,
+                        last_attempt_at = excluded.last_attempt_at;
+                    """,
+                    (session_hash, level_id, level_number, next_tier, now_str),
+                )
+                conn.commit()
+                return {
+                    "status": "revealed",
+                    "hints_revealed": next_tier,
+                    "tier": next_tier,
+                }
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def record_kali_submission_outcome(
+        self,
+        *,
+        session_hash: str,
+        level_id: str,
+        level_number: int,
+        xp_reward: int,
+        total_levels: int,
+        is_correct: bool,
+        now: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Atomically record Kali Lab password/output result, XP, stars, and next unlock."""
+        now_dt = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
+        now_str = now_dt.isoformat()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess is None or datetime.fromisoformat(str(sess["expires_at"])).astimezone(timezone.utc) <= now_dt:
+                    conn.rollback()
+                    return {"status": "invalid_session"}
+                hdr = conn.execute(
+                    """
+                    SELECT current_unlocked_level, total_xp
+                    FROM game_kali_progress
+                    WHERE session_hash = ?;
+                    """,
+                    (session_hash,),
+                ).fetchone()
+                unlocked = int(hdr["current_unlocked_level"]) if hdr is not None else 1
+                total_xp = int(hdr["total_xp"]) if hdr is not None else 0
+                if level_number > unlocked:
+                    conn.rollback()
+                    return {"status": "locked"}
+
+                row = conn.execute(
+                    """
+                    SELECT completed, best_stars, wrong_attempts, hints_revealed
+                    FROM game_kali_level_progress
+                    WHERE session_hash = ? AND level_id = ?;
+                    """,
+                    (session_hash, level_id),
+                ).fetchone()
+                completed = bool(row["completed"]) if row is not None else False
+                best_stars = int(row["best_stars"]) if row is not None else 0
+                wrong_attempts = int(row["wrong_attempts"]) if row is not None else 0
+                hints_revealed = int(row["hints_revealed"]) if row is not None else 0
+
+                if not is_correct:
+                    conn.execute(
+                        """
+                        INSERT INTO game_kali_level_progress (
+                            session_hash, level_id, level_number, wrong_attempts, last_attempt_at
+                        )
+                        VALUES (?, ?, ?, 1, ?)
+                        ON CONFLICT(session_hash, level_id) DO UPDATE SET
+                            wrong_attempts = game_kali_level_progress.wrong_attempts + 1,
+                            last_attempt_at = excluded.last_attempt_at;
+                        """,
+                        (session_hash, level_id, level_number, now_str),
+                    )
+                    conn.commit()
+                    return {
+                        "status": "incorrect",
+                        "xp_earned": 0,
+                        "total_xp": total_xp,
+                        "stars_earned": 0,
+                        "next_unlocked_level": None,
+                    }
+
+                attempt_stars = compute_mission_stars(
+                    hints_revealed=hints_revealed, wrong_attempts=wrong_attempts
+                )
+                if not completed:
+                    next_unlocked = level_number + 1 if level_number < total_levels else None
+                    new_unlocked = max(unlocked, min(total_levels, level_number + 1))
+                    new_total_xp = total_xp + xp_reward
+                    conn.execute(
+                        """
+                        INSERT INTO game_kali_level_progress (
+                            session_hash, level_id, level_number,
+                            completed, xp_awarded, best_stars,
+                            first_completed_at, last_attempt_at
+                        )
+                        VALUES (?, ?, ?, 1, ?, ?, ?, ?)
+                        ON CONFLICT(session_hash, level_id) DO UPDATE SET
+                            completed = 1,
+                            xp_awarded = excluded.xp_awarded,
+                            best_stars = MAX(game_kali_level_progress.best_stars, excluded.best_stars),
+                            first_completed_at = COALESCE(
+                                game_kali_level_progress.first_completed_at,
+                                excluded.first_completed_at
+                            ),
+                            last_attempt_at = excluded.last_attempt_at;
+                        """,
+                        (
+                            session_hash,
+                            level_id,
+                            level_number,
+                            xp_reward,
+                            attempt_stars,
+                            now_str,
+                            now_str,
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO game_kali_progress (
+                            session_hash, current_unlocked_level, total_xp, updated_at
+                        )
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT(session_hash) DO UPDATE SET
+                            current_unlocked_level = MAX(
+                                game_kali_progress.current_unlocked_level,
+                                excluded.current_unlocked_level
+                            ),
+                            total_xp = game_kali_progress.total_xp + ?,
+                            updated_at = excluded.updated_at;
+                        """,
+                        (session_hash, new_unlocked, new_total_xp, now_str, xp_reward),
+                    )
+                    conn.commit()
+                    return {
+                        "status": "correct",
+                        "xp_earned": xp_reward,
+                        "total_xp": new_total_xp,
+                        "stars_earned": attempt_stars,
+                        "next_unlocked_level": next_unlocked,
+                    }
+
+                new_best = max(best_stars, attempt_stars)
+                conn.execute(
+                    """
+                    UPDATE game_kali_level_progress
+                    SET best_stars = ?, last_attempt_at = ?
+                    WHERE session_hash = ? AND level_id = ?;
+                    """,
+                    (new_best, now_str, session_hash, level_id),
+                )
+                conn.commit()
+                return {
+                    "status": "correct",
+                    "xp_earned": 0,
+                    "total_xp": total_xp,
+                    "stars_earned": new_best,
+                    "next_unlocked_level": None,
+                }
+            except BaseException:
+                conn.rollback()
+                raise

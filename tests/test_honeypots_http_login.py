@@ -141,3 +141,25 @@ def test_http_login_shows_attempts_remaining_countdown(tmp_path: Path) -> None:
     p4 = client.post("/login", data={"username": "alice", "password": "wrong4"})
     assert p4.status_code == 401
     assert "0 attempts left of 3" in p4.text
+
+
+def test_http_login_includes_tri_light_theme_toggle_and_gridded_themes(tmp_path: Path) -> None:
+    """Fake login portal includes the Tri-Prism 3-light switcher and keeps grids in all 3 modes."""
+    log_path = tmp_path / "logs" / "events.jsonl"
+    settings = SentinelSettings(_env_file=None, logs_dir=tmp_path / "logs")
+    client = TestClient(create_http_login_app(settings, HoneypotEventLogger(log_path=log_path)))
+
+    for path in ("/", "/login", "/admin", "/wp-login.php"):
+        resp = client.get(path)
+        assert resp.status_code == 200
+        html = resp.text
+        assert 'id="triLightToggle"' in html
+        assert 'type="button"' in html
+        assert 'id="triRotorSvg"' in html
+        assert '[data-theme="dark"]' in html
+        assert '[data-theme="light"]' in html
+        assert '[data-theme="cyber"]' in html
+        assert "--grid-major" in html
+        assert "--grid-minor" in html
+        assert "localStorage" not in html
+        assert "sessionStorage" not in html

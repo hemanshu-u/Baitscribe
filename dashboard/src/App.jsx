@@ -6,6 +6,7 @@ import { AlertsPanel } from "./components/AlertsPanel";
 import { DemoResetModal } from "./components/DemoResetModal";
 import { DetectionDetailPanel } from "./components/DetectionDetailPanel";
 import { DetectionsPanel } from "./components/DetectionsPanel";
+import { DetectiveTab } from "./components/detective/DetectiveTab";
 import { FeedbackPanel } from "./components/FeedbackPanel";
 import { OverviewPanel } from "./components/OverviewPanel";
 
@@ -57,9 +58,22 @@ function buildDetectionQuery(filters, limit, offset) {
   return params.toString();
 }
 
+const VALID_THEMES = new Set(THEME_CYCLE);
+
+function readThemeCookie() {
+  if (typeof document === "undefined" || !document.cookie) return "dark";
+  const match = document.cookie.match(/(?:^|;\s*)baitscribe_theme=(dark|light|cyber)(?:;|$)/);
+  return match && VALID_THEMES.has(match[1]) ? match[1] : "dark";
+}
+
+function writeThemeCookie(nextTheme) {
+  if (typeof document === "undefined" || !VALID_THEMES.has(nextTheme)) return;
+  document.cookie = `baitscribe_theme=${nextTheme}; Path=/; Max-Age=31536000; SameSite=Strict`;
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState("overview");
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState(() => readThemeCookie());
   const [summary, setSummary] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [topIps, setTopIps] = useState([]);
@@ -95,9 +109,40 @@ export function App() {
     typeof document !== "undefined" && document.visibilityState === "hidden"
   );
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(
+    typeof document !== "undefined" && Boolean(document.fullscreenElement)
+  );
 
   const inFlightRef = useRef(false);
   const hasDataRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return undefined;
+    }
+    function handleFullscreenChange() {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    }
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  async function handleToggleFullscreen() {
+    if (typeof document === "undefined") {
+      return;
+    }
+    try {
+      if (document.fullscreenElement) {
+        if (typeof document.exitFullscreen === "function") {
+          await document.exitFullscreen();
+        }
+      } else if (typeof document.documentElement?.requestFullscreen === "function") {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen may be blocked by browser policy or embedded view.
+    }
+  }
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -227,6 +272,16 @@ export function App() {
     return () => clearInterval(timer);
   }, [autoPoll, tabHidden, refreshAll]);
 
+  useEffect(() => {
+    if (!analysisStatus) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setAnalysisStatus("");
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [analysisStatus]);
+
   async function handleRunAnalysis() {
     setAnalyzing(true);
     setAnalysisStatus("");
@@ -299,6 +354,7 @@ export function App() {
           ? "AI Settings (BYOK On)"
           : "AI Settings",
     },
+    { id: "detective", label: "Detective" },
   ];
 
   return (
@@ -335,7 +391,13 @@ export function App() {
                 className="cmd-util-btn cmd-theme-btn"
                 aria-label={activeThemeMeta.ariaLabel}
                 title="Cycle theme: Black -> White -> Cyber Grid"
-                onClick={() => setTheme((prev) => nextThemeMode(prev))}
+                onClick={() =>
+                  setTheme((prev) => {
+                    const next = nextThemeMode(prev);
+                    writeThemeCookie(next);
+                    return next;
+                  })
+                }
               >
                 {theme === "dark" && (
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -368,6 +430,36 @@ export function App() {
                   </svg>
                 )}
                 <span>Theme: {activeThemeMeta.label}</span>
+              </button>
+
+              <span className="hud-sep" aria-hidden="true" />
+
+              <button
+                type="button"
+                className="cmd-util-btn"
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                aria-pressed={isFullscreen}
+                title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                style={{ padding: "4px 7px" }}
+                onClick={handleToggleFullscreen}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  {isFullscreen ? (
+                    <path d="M6 2.5V6H2.5M10 2.5V6H13.5M13.5 10H10V13.5M2.5 10H6V13.5" />
+                  ) : (
+                    <path d="M2.5 6V2.5H6M10 2.5H13.5V6M13.5 10V13.5H10M6 13.5H2.5V10" />
+                  )}
+                </svg>
               </button>
 
               <span className="hud-sep" aria-hidden="true" />
@@ -439,18 +531,20 @@ export function App() {
               <button
                 type="button"
                 className="cmd-btn"
+                aria-label="Refresh"
+                title="Refresh"
+                style={{ padding: "7px 9px" }}
                 onClick={() => refreshAll({ skipIfBusy: false })}
               >
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path
                     d="M13.5 8A5.5 5.5 0 1 1 12 4.2M13.5 2.5V5.5H10.5"
                     stroke="currentColor"
-                    strokeWidth="1.4"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
-                <span>Refresh</span>
               </button>
 
               <button
@@ -502,14 +596,24 @@ export function App() {
         </div>
       )}
 
-      {analysisStatus && (
+      {activeTab !== "detective" && analysisStatus && (
         <div className="banner banner-info" role="status">
           <span>{analysisStatus}</span>
+          <button
+            type="button"
+            className="gm-toast-close"
+            aria-label="Close status notice"
+            onClick={() => setAnalysisStatus("")}
+          >
+            ×
+          </button>
         </div>
       )}
 
       <main>
-        {loading && !hasDataRef.current ? (
+        {activeTab === "detective" ? (
+          <DetectiveTab />
+        ) : loading && !hasDataRef.current ? (
           <div className="panel">
             <div className="state-box">Loading BaitScribe SOC telemetry...</div>
           </div>

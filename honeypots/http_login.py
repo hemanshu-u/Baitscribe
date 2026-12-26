@@ -35,34 +35,155 @@ from honeypots.common import (
 )
 
 _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{title}</title>
 <style>
-  :root {{
+  :root,
+  [data-theme="dark"] {{
     color-scheme: dark;
     --bg: #0f0e0c;
+    --aura-1: rgba(224, 107, 80, 0.13);
+    --aura-2: rgba(179, 252, 233, 0.08);
+    --grid-major: rgba(229, 207, 147, 0.045);
+    --grid-minor: rgba(179, 252, 233, 0.04);
+    --scan-line: rgba(179, 252, 233, 0.032);
     --card: rgba(23, 21, 18, 0.94);
+    --card-shadow: 0 26px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(250, 246, 234, 0.03), inset 0 1px 0 rgba(250, 246, 234, 0.06);
+    --card-top: #e06b50;
+    --bracket-tl: rgba(179, 252, 233, 0.38);
+    --bracket-br: rgba(229, 207, 147, 0.38);
     --field: #11100e;
     --border: #2a2621;
     --border-strong: #3b362e;
     --ink: #faf6ea;
     --muted: #aea79b;
     --accent: #e06b50;
-    --accent-hover: #ed8168;
-    --mint: #b3fce9;
-    --gold: #e5cf93;
+    --accent-ring: rgba(224, 107, 80, 0.22);
+    --badge-bg: rgba(179, 252, 233, 0.08);
+    --badge-bd: rgba(179, 252, 233, 0.28);
+    --badge-fg: #b3fce9;
     --ok: #5fd19b;
+    --gold: #e5cf93;
+    --attempts-bg: rgba(229, 207, 147, 0.08);
+    --attempts-bd: rgba(229, 207, 147, 0.3);
+    --attempts-fg: #f3dc99;
     --danger-bg: rgba(220, 56, 56, 0.16);
     --danger-bd: rgba(252, 165, 165, 0.42);
     --danger-fg: #fca5a5;
+    --btn-bg: #faf6ea;
+    --btn-fg: #141311;
+    --btn-bd: #faf6ea;
+    --btn-hover-bg: #e06b50;
+    --btn-hover-fg: #ffffff;
+    --btn-hover-bd: #e06b50;
+    --btn-hover-shadow: 0 10px 24px -10px rgba(224, 107, 80, 0.55);
+    --foot-lock: #b3fce9;
+    --beacon-bg: rgba(12, 11, 10, 0.92);
+    --beacon-track: rgba(250, 246, 234, 0.06);
+    --beacon-bd: rgba(224, 107, 80, 0.36);
+    --scroll-track: #171512;
+    --scroll-thumb: #3b362e;
   }}
+
+  [data-theme="light"] {{
+    color-scheme: light;
+    --bg: #f8f6ef;
+    --aura-1: rgba(177, 52, 25, 0.07);
+    --aura-2: rgba(33, 31, 26, 0.045);
+    --grid-major: rgba(33, 31, 26, 0.075);
+    --grid-minor: rgba(177, 52, 25, 0.055);
+    --scan-line: rgba(177, 52, 25, 0.04);
+    --card: rgba(255, 255, 255, 0.94);
+    --card-shadow: 0 22px 54px -18px rgba(33, 31, 26, 0.2), 0 0 0 1px rgba(33, 31, 26, 0.03);
+    --card-top: #b13419;
+    --bracket-tl: rgba(177, 52, 25, 0.42);
+    --bracket-br: rgba(33, 31, 26, 0.28);
+    --field: #f8f6ef;
+    --border: #e8e4da;
+    --border-strong: #d5cfc1;
+    --ink: #211f1a;
+    --muted: #605c54;
+    --accent: #b13419;
+    --accent-ring: rgba(177, 52, 25, 0.16);
+    --badge-bg: #eaf5ef;
+    --badge-bd: #b7dec9;
+    --badge-fg: #1f6845;
+    --ok: #1f6845;
+    --gold: #8c5400;
+    --attempts-bg: #fdf4e1;
+    --attempts-bd: #e7cf98;
+    --attempts-fg: #8c5400;
+    --danger-bg: #fdecec;
+    --danger-bd: #efc1c1;
+    --danger-fg: #9f2020;
+    --btn-bg: #211f1a;
+    --btn-fg: #faf6ea;
+    --btn-bd: #211f1a;
+    --btn-hover-bg: #b13419;
+    --btn-hover-fg: #ffffff;
+    --btn-hover-bd: #b13419;
+    --btn-hover-shadow: 0 10px 22px -10px rgba(177, 52, 25, 0.42);
+    --foot-lock: #1f6845;
+    --beacon-bg: #eeebe1;
+    --beacon-track: rgba(33, 31, 26, 0.07);
+    --beacon-bd: rgba(177, 52, 25, 0.34);
+    --scroll-track: #eeebe1;
+    --scroll-thumb: #d5cfc1;
+  }}
+
+  [data-theme="cyber"] {{
+    color-scheme: dark;
+    --bg: #04090c;
+    --aura-1: rgba(20, 184, 166, 0.2);
+    --aura-2: rgba(99, 102, 241, 0.14);
+    --grid-major: rgba(229, 207, 147, 0.045);
+    --grid-minor: rgba(45, 212, 191, 0.055);
+    --scan-line: rgba(45, 212, 191, 0.04);
+    --card: rgba(11, 24, 29, 0.88);
+    --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(45, 212, 191, 0.08);
+    --card-top: #e5cf93;
+    --bracket-tl: rgba(45, 212, 191, 0.48);
+    --bracket-br: rgba(229, 207, 147, 0.48);
+    --field: rgba(4, 10, 14, 0.85);
+    --border: rgba(45, 212, 191, 0.25);
+    --border-strong: rgba(143, 179, 190, 0.28);
+    --ink: #ecfeff;
+    --muted: #8fb3be;
+    --accent: #2dd4bf;
+    --accent-ring: rgba(45, 212, 191, 0.22);
+    --badge-bg: rgba(45, 212, 191, 0.09);
+    --badge-bd: rgba(45, 212, 191, 0.35);
+    --badge-fg: #2dd4bf;
+    --ok: #34d399;
+    --gold: #e5cf93;
+    --attempts-bg: rgba(45, 212, 191, 0.08);
+    --attempts-bd: rgba(45, 212, 191, 0.35);
+    --attempts-fg: #ccfbf1;
+    --danger-bg: rgba(244, 63, 94, 0.14);
+    --danger-bd: rgba(251, 113, 133, 0.55);
+    --danger-fg: #fecdd3;
+    --btn-bg: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+    --btn-fg: #ffffff;
+    --btn-bd: rgba(45, 212, 191, 0.55);
+    --btn-hover-bg: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+    --btn-hover-fg: #ffffff;
+    --btn-hover-bd: #e5cf93;
+    --btn-hover-shadow: 0 10px 26px -10px rgba(45, 212, 191, 0.45);
+    --foot-lock: #2dd4bf;
+    --beacon-bg: rgba(4, 11, 15, 0.92);
+    --beacon-track: rgba(45, 212, 191, 0.09);
+    --beacon-bd: rgba(45, 212, 191, 0.42);
+    --scroll-track: #04090c;
+    --scroll-thumb: rgba(45, 212, 191, 0.32);
+  }}
+
   * {{ box-sizing: border-box; }}
   *::-webkit-scrollbar {{ width: 6px; height: 6px; }}
-  *::-webkit-scrollbar-track {{ background: #171512; }}
-  *::-webkit-scrollbar-thumb {{ background: #3b362e; border-radius: 999px; }}
+  *::-webkit-scrollbar-track {{ background: var(--scroll-track); }}
+  *::-webkit-scrollbar-thumb {{ background: var(--scroll-thumb); border-radius: 999px; }}
   *::-webkit-scrollbar-thumb:hover {{ background: var(--accent); }}
   body {{
     margin: 0;
@@ -74,15 +195,16 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     overflow-x: hidden;
     background-color: var(--bg);
     background-image:
-      radial-gradient(ellipse 68% 48% at 18% 22%, rgba(224, 107, 80, 0.13), transparent 56%),
-      radial-gradient(ellipse 62% 52% at 84% 78%, rgba(179, 252, 233, 0.08), transparent 54%),
-      linear-gradient(rgba(229, 207, 147, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(229, 207, 147, 0.045) 1px, transparent 1px),
-      linear-gradient(rgba(179, 252, 233, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(179, 252, 233, 0.04) 1px, transparent 1px);
+      radial-gradient(ellipse 68% 48% at 18% 22%, var(--aura-1), transparent 56%),
+      radial-gradient(ellipse 62% 52% at 84% 78%, var(--aura-2), transparent 54%),
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
     background-size: 100% 100%, 100% 100%, 140px 140px, 140px 140px, 28px 28px, 28px 28px;
     color: var(--ink);
     font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background-color 0.28s ease, color 0.22s ease;
   }}
   body::before {{
     content: "";
@@ -92,7 +214,7 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     background: linear-gradient(
       180deg,
       transparent 0%,
-      rgba(179, 252, 233, 0.03) 50%,
+      var(--scan-line) 50%,
       transparent 100%
     );
     height: 160px;
@@ -108,18 +230,16 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
   }}
   .portal-card {{
     position: relative;
-    width: min(452px, 100%);
+    width: min(456px, 100%);
     background: var(--card);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border);
-    border-top: 2px solid var(--accent);
+    border-top: 2px solid var(--card-top);
     border-radius: 18px;
-    padding: 28px 28px 24px;
-    box-shadow:
-      0 26px 64px rgba(0, 0, 0, 0.72),
-      0 0 0 1px rgba(250, 246, 234, 0.03),
-      inset 0 1px 0 rgba(250, 246, 234, 0.06);
+    padding: 26px 28px 22px;
+    box-shadow: var(--card-shadow);
+    transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
   }}
   .portal-card::before,
   .portal-card::after {{
@@ -132,15 +252,15 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
   .portal-card::before {{
     top: 9px;
     left: 9px;
-    border-top: 1.5px solid rgba(179, 252, 233, 0.36);
-    border-left: 1.5px solid rgba(179, 252, 233, 0.36);
+    border-top: 1.5px solid var(--bracket-tl);
+    border-left: 1.5px solid var(--bracket-tl);
     border-radius: 4px 0 0 0;
   }}
   .portal-card::after {{
     bottom: 9px;
     right: 9px;
-    border-bottom: 1.5px solid rgba(229, 207, 147, 0.36);
-    border-right: 1.5px solid rgba(229, 207, 147, 0.36);
+    border-bottom: 1.5px solid var(--bracket-br);
+    border-right: 1.5px solid var(--bracket-br);
     border-radius: 0 0 4px 0;
   }}
   .gateway-top {{
@@ -157,12 +277,12 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     gap: 7px;
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: 0.69rem;
+    font-size: 0.67rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--mint);
-    border: 1px solid rgba(179, 252, 233, 0.28);
-    background: rgba(179, 252, 233, 0.08);
+    color: var(--badge-fg);
+    border: 1px solid var(--badge-bd);
+    background: var(--badge-bg);
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }}
   .badge-dot {{
@@ -172,12 +292,97 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     background: var(--ok);
     animation: pulseDot 2.4s ease-in-out infinite;
   }}
-  .sec-tag {{
+  /* Unique Compact 3-Light Tri-Prism Signal Switch */
+  .tri-beacon {{
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 27px;
+    padding: 3px 9px 3px 5px;
+    border-radius: 999px;
+    border: 1px solid var(--beacon-bd);
+    background: var(--beacon-bg);
+    color: var(--ink);
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+  }}
+  .tri-beacon:hover {{
+    transform: translateY(-1px);
+    border-color: var(--accent);
+    box-shadow: 0 6px 16px -8px var(--accent-ring);
+  }}
+  .tri-beacon:focus-visible {{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }}
+  .tri-rotor-wrap {{
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--beacon-track);
+    color: var(--accent);
+    flex-shrink: 0;
+  }}
+  .tri-rotor-svg {{
+    width: 15px;
+    height: 15px;
+    display: block;
+    transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+  }}
+  .tri-leds {{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: var(--beacon-track);
+  }}
+  .tri-led {{
+    display: block;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    opacity: 0.4;
+    transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, box-shadow 0.28s ease;
+  }}
+  .tri-led-dark {{
+    background: #e06b50;
+  }}
+  .tri-led-light {{
+    background: #d9cfc0;
+    border: 1px solid #b13419;
+  }}
+  .tri-led-cyber {{
+    background: #2dd4bf;
+  }}
+  [data-theme="dark"] .tri-led-dark,
+  [data-theme="light"] .tri-led-light,
+  [data-theme="cyber"] .tri-led-cyber {{
+    width: 13px;
+    opacity: 1;
+  }}
+  [data-theme="dark"] .tri-led-dark {{
+    box-shadow: 0 0 8px rgba(224, 107, 80, 0.85);
+  }}
+  [data-theme="light"] .tri-led-light {{
+    background: #b13419;
+    box-shadow: 0 0 7px rgba(177, 52, 25, 0.6);
+  }}
+  [data-theme="cyber"] .tri-led-cyber {{
+    box-shadow: 0 0 9px rgba(45, 212, 191, 0.9);
+  }}
+  .tri-code {{
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.68rem;
-    color: var(--gold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.63rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    min-width: 24px;
+    text-align: center;
   }}
   h1 {{
     margin: 0 0 6px;
@@ -207,9 +412,9 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     margin: 0 0 16px;
     padding: 9px 12px;
     border-radius: 10px;
-    background: rgba(229, 207, 147, 0.08);
-    border: 1px solid rgba(229, 207, 147, 0.3);
-    color: #f3dc99;
+    background: var(--attempts-bg);
+    border: 1px solid var(--attempts-bd);
+    color: var(--attempts-fg);
     font-size: 0.81rem;
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }}
@@ -238,32 +443,32 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.92rem;
     outline: none;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.25s ease, box-shadow 0.2s ease;
   }}
   input:focus {{
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(224, 107, 80, 0.22);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }}
-  button {{
+  .submit-btn {{
     margin-top: 6px;
     padding: 11px 16px;
     border-radius: 10px;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: #141311;
+    border: 1px solid var(--btn-bd);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
     font-family: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     font-size: 0.92rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   }}
-  button:hover {{
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #ffffff;
+  .submit-btn:hover {{
+    background: var(--btn-hover-bg);
+    border-color: var(--btn-hover-bd);
+    color: var(--btn-hover-fg);
     transform: translateY(-1.5px);
-    box-shadow: 0 10px 24px -10px rgba(224, 107, 80, 0.55);
+    box-shadow: var(--btn-hover-shadow);
   }}
   .foot {{
     margin-top: 18px;
@@ -273,16 +478,21 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 0.7rem;
+    flex-wrap: wrap;
+    font-size: 0.69rem;
     color: var(--muted);
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }}
+  .sec-tag {{
+    color: var(--gold);
+    letter-spacing: 0.06em;
+  }}
   .foot-lock {{
-    color: var(--mint);
+    color: var(--foot-lock);
   }}
   @media (prefers-reduced-motion: reduce) {{
     body::before, .badge-dot {{ animation: none; }}
-    button {{ transition: none; }}
+    .submit-btn, .tri-beacon, .tri-rotor-svg, .tri-led {{ transition: none; }}
   }}
 </style>
 </head>
@@ -290,7 +500,29 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
   <main class="portal-card">
     <div class="gateway-top">
       <div class="badge"><span class="badge-dot" aria-hidden="true"></span>BAITSCRIBE // IDENTITY GATEWAY</div>
-      <span class="sec-tag">AUTH &middot; GUARDED</span>
+      <button
+        id="triLightToggle"
+        type="button"
+        class="tri-beacon"
+        aria-label="Theme Obsidian Black active, click to switch lighting"
+        title="Switch lighting: Black -> White -> Cyber Grid"
+      >
+        <span class="tri-rotor-wrap" aria-hidden="true">
+          <svg id="triRotorSvg" class="tri-rotor-svg" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.4" stroke="currentColor" stroke-width="1.35" stroke-dasharray="10 4.5" stroke-opacity="0.7" />
+            <path d="M12 3.8 L13.4 9.2 L12 10.6 L10.6 9.2 Z" fill="currentColor" />
+            <path d="M19.1 16.1 L13.7 14.6 L13.2 12.7 L15.1 12.2 Z" fill="currentColor" />
+            <path d="M4.9 16.1 L8.9 12.2 L10.8 12.7 L10.3 14.6 Z" fill="currentColor" />
+            <circle cx="12" cy="12" r="2.1" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="tri-leds" aria-hidden="true">
+          <span class="tri-led tri-led-dark"></span>
+          <span class="tri-led tri-led-light"></span>
+          <span class="tri-led tri-led-cyber"></span>
+        </span>
+        <span id="triLightCode" class="tri-code">OBS</span>
+      </button>
     </div>
     <h1>{heading}</h1>
     <p class="subtitle">Authorized infrastructure operators only. Access events are monitored.</p>
@@ -299,13 +531,38 @@ _FAKE_LOGIN_HTML_TEMPLATE = """<!DOCTYPE html>
     <form method="post" action="{action}">
       <label>Username <input type="text" name="username" autocomplete="off" /></label>
       <label>Password <input type="password" name="password" autocomplete="off" /></label>
-      <button type="submit">Sign In</button>
+      <button type="submit" class="submit-btn">Sign In</button>
     </form>
     <div class="foot">
       <span>NODE: 127.0.0.1</span>
+      <span class="sec-tag">AUTH &middot; GUARDED</span>
       <span class="foot-lock">TLS-SIMULATED // MONITORED</span>
     </div>
   </main>
+  <script>
+    (function () {{
+      var modes = [
+        {{ key: "dark", code: "OBS", label: "Obsidian Black" }},
+        {{ key: "light", code: "WHT", label: "Archival White" }},
+        {{ key: "cyber", code: "CYB", label: "Cyber Teal Grid" }}
+      ];
+      var idx = 0;
+      var step = 0;
+      var btn = document.getElementById("triLightToggle");
+      var svg = document.getElementById("triRotorSvg");
+      var codeEl = document.getElementById("triLightCode");
+      if (!btn || !svg || !codeEl) return;
+      btn.addEventListener("click", function () {{
+        idx = (idx + 1) % modes.length;
+        step += 1;
+        var mode = modes[idx];
+        document.documentElement.setAttribute("data-theme", mode.key);
+        codeEl.textContent = mode.code;
+        svg.style.transform = "rotate(" + (step * 120) + "deg)";
+        btn.setAttribute("aria-label", "Theme " + mode.label + " active, click to switch lighting");
+      }});
+    }})();
+  </script>
 </body>
 </html>
 """

@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "./App";
 
 const XSS_SCRIPT = "<script>alert(1)</script>";
@@ -248,6 +248,15 @@ function buildHappyApiMock({
         };
       }
       return makeOkJsonResponse({ ...aiState });
+    }
+    if (path.startsWith("/analyze")) {
+      return makeOkJsonResponse({
+        events_analyzed: 5,
+        detections_inserted: 0,
+        detections_updated: 0,
+        alerts_created: 0,
+        alerts_rate_limited: 0,
+      });
     }
     if (path.startsWith("/suppressions")) {
       return makeOkJsonResponse({ total: suppressions.length, suppressions });
@@ -786,5 +795,66 @@ describe("BaitScribe SOC Dashboard", () => {
     expect(appShell).toHaveAttribute("data-theme", "dark");
     expect(screen.getByText("Theme: Black")).toBeInTheDocument();
     expect(setItemSpy).not.toHaveBeenCalled();
+
+    // Full-page fullscreen button calls documentElement.requestFullscreen()
+    const reqFs = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document.documentElement, "requestFullscreen", {
+      configurable: true,
+      value: reqFs,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Enter fullscreen/i }));
+    expect(reqFs).toHaveBeenCalledTimes(1);
+
+    // Switching to White persists across a fresh remount (simulated refresh) without localStorage
+    fireEvent.click(screen.getByRole("button", { name: /Black theme active/i }));
+    expect(document.cookie).toContain("baitscribe_theme=light");
+    cleanup();
+    const { container: reloadedContainer } = render(<App />);
+    await waitFor(() => {
+      expect(reloadedContainer.querySelector(".app-shell")).toHaveAttribute("data-theme", "light");
+    });
+    expect(setItemSpy).not.toHaveBeenCalled();
+    document.cookie = "baitscribe_theme=dark; Path=/; Max-Age=0; SameSite=Strict";
+  });
+
+  it("closes status notice on '×' click and auto-vanishes after 10 seconds", async () => {
+    vi.stubGlobal("fetch", buildHappyApiMock({ detections: [] }));
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText("Total Events")).toBeInTheDocument();
+    });
+
+    // Pause background polling so timer advance checks the 10s notice timeout cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Auto-Poll: 5s/i }));
+
+    // 1. Manual dismiss with '×' button
+    fireEvent.click(screen.getByRole("button", { name: /Run Analysis/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Analyzed 5 event\(s\)/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Close status notice/i }));
+    expect(screen.queryByText(/Analyzed 5 event\(s\)/i)).not.toBeInTheDocument();
+
+    // 2. Auto-vanishes after 10 seconds
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /Run Analysis/i }));
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.getByText(/Analyzed 5 event\(s\)/i)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(9900);
+      });
+      expect(screen.getByText(/Analyzed 5 event\(s\)/i)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      expect(screen.queryByText(/Analyzed 5 event\(s\)/i)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
