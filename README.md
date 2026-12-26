@@ -43,6 +43,28 @@ Cloud and self-hosted infrastructure faces constant automated SSH password spray
 
 ---
 
+## Live Demo Previews
+
+> Recorded live against an isolated `127.0.0.1` BaitScribe instance using dummy credentials and synthetic RFC 5737 documentation IPs (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`).
+
+### SOC Console &amp; Fake Login Portal
+
+<p align="center">
+  <img src="assets/baitscribe-soc-demo.gif" alt="BaitScribe fake login lockout, 3-theme SOC overview, detections table, prompt-injection inspector, 5-part AI Security Brief, and alerts queue" width="900" />
+</p>
+
+*Shows the simulated HTTP login trap (`0 attempts left of 3` lockout), Black / White / Cyber Grid themes, Detections table, `prompt_injection` (`AML.T0051.001`) detail inspector with the 5-part **AI Security Brief &amp; Learning Breakdown**, and Alerts with visible rate-limited detections.*
+
+### SOC Detective &amp; Kali Linux Lab (100 Cases)
+
+<p align="center">
+  <img src="assets/baitscribe-games-demo.gif" alt="BaitScribe Two Labs launch screen, My Stats dashboard, SOC Detective 50-level map and grep command, Kali Linux Lab Level 1 dotfile unlock, Save Your Progress pop-up, and updated XP" width="900" />
+</p>
+
+*Shows the guest launch screen, **`My Stats`** dashboard, **SOC Detective** 50-level map + simulated `grep "Failed password" auth.log`, **Kali Linux Lab** 50-level map + `ls -la` / `cat .welcome` / password gate unlock (`+100 XP`, `3/3` stars), floating **Save Your Progress** reminder pop-up, and updated live stats.*
+
+---
+
 ## Platform Features
 
 | Layer | Module | Capabilities | Security & Safety Controls |
