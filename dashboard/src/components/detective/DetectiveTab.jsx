@@ -16,7 +16,10 @@ import { IconKey, IconTerminal, IconTrophy } from "./GameIcons";
 import { KaliLabView } from "./KaliLabView";
 import { ProgressFileBar } from "./ProgressFileBar";
 
-export function DetectiveTab() {
+export function DetectiveTab({
+  aiConfigVersion = "",
+  onOpenLiveDetection = null,
+}) {
   const [phase, setPhase] = useState("checking"); // checking | start | ready | offline
   const [gameView, setGameView] = useState("dashboard"); // dashboard | detective | kali
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -31,6 +34,13 @@ export function DetectiveTab() {
   const [activeMission, setActiveMission] = useState(null);
   const [terminalRunning, setTerminalRunning] = useState(false);
   const [hintLoading, setHintLoading] = useState(false);
+  const [aiHintStatus, setAiHintStatus] = useState(null);
+  const [aiConsentLoading, setAiConsentLoading] = useState(false);
+  const [aiHintLoading, setAiHintLoading] = useState(false);
+  const [aiHintReply, setAiHintReply] = useState(null);
+  const [aiHintError, setAiHintError] = useState("");
+  const [liveExamples, setLiveExamples] = useState(null);
+  const [liveExamplesLoading, setLiveExamplesLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -95,6 +105,10 @@ export function DetectiveTab() {
         setMissions([]);
         setProgress(null);
         setKaliData(null);
+        setAiHintStatus(null);
+        setAiHintReply(null);
+        setAiHintError("");
+        setLiveExamples(null);
         setSaveReminderOpen(false);
         unsavedSolvesRef.current = 0;
         setPhase("start");
@@ -117,6 +131,48 @@ export function DetectiveTab() {
     setErrorMsg(err?.message || fallbackMessage);
   }, []);
 
+  const loadAiHintStatus = useCallback(async () => {
+    try {
+      const resp = await fetchJson("/game/ai-hint/status");
+      if (resp && typeof resp === "object" && "available" in resp) {
+        setAiHintStatus(resp);
+      }
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        handleApiError(err, "Guest session expired.");
+      }
+    }
+  }, [handleApiError]);
+
+  const loadMissionLiveExamples = useCallback(
+    async (missionId) => {
+      if (!missionId) {
+        setLiveExamples(null);
+        return;
+      }
+      setLiveExamplesLoading(true);
+      try {
+        const resp = await fetchJson(
+          `/game/missions/${encodeURIComponent(missionId)}/live-examples`
+        );
+        if (resp && typeof resp === "object" && "unlocked_for_live" in resp) {
+          setLiveExamples(resp);
+        } else {
+          setLiveExamples(null);
+        }
+      } catch (err) {
+        if (err instanceof ApiHttpError && err.status === 401) {
+          handleApiError(err, "Guest session expired.");
+        } else {
+          setLiveExamples(null);
+        }
+      } finally {
+        setLiveExamplesLoading(false);
+      }
+    },
+    [handleApiError]
+  );
+
   const refreshGameState = useCallback(
     async ({ skipIfBusy = true } = {}) => {
       if (skipIfBusy && inFlightRef.current) {
@@ -137,6 +193,7 @@ export function DetectiveTab() {
         setKaliData(kResp);
         setPhase("ready");
         setSessionExpired(false);
+        loadAiHintStatus();
         return mResp.missions || [];
       } catch (err) {
         handleApiError(err, "Failed to load SOC Detective data.");
@@ -146,8 +203,14 @@ export function DetectiveTab() {
         inFlightRef.current = false;
       }
     },
-    [handleApiError]
+    [handleApiError, loadAiHintStatus]
   );
+
+  useEffect(() => {
+    if (phase === "ready" && aiConfigVersion) {
+      loadAiHintStatus();
+    }
+  }, [phase, aiConfigVersion, loadAiHintStatus]);
 
   const checkExistingSession = useCallback(async () => {
     setPhase("checking");
@@ -196,10 +259,15 @@ export function DetectiveTab() {
     setErrorMsg("");
     setStatusNotice("");
     setAnswerFeedback(null);
+    setAiHintReply(null);
+    setAiHintError("");
+    setLiveExamples(null);
     try {
       const m = await fetchJson(`/game/missions/${encodeURIComponent(missionId)}`);
       setActiveMissionId(m.id);
       setActiveMission(m);
+      loadAiHintStatus();
+      loadMissionLiveExamples(m.id);
     } catch (err) {
       handleApiError(err, "Unable to open mission.");
     }
@@ -273,10 +341,57 @@ export function DetectiveTab() {
         `/game/missions/${encodeURIComponent(activeMissionId)}`
       );
       setActiveMission(refreshedMission);
+      if (res?.result === "correct") {
+        loadMissionLiveExamples(activeMissionId);
+      }
     } catch (err) {
       handleApiError(err, "Could not submit answer.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleAcceptAiConsent() {
+    setAiConsentLoading(true);
+    setAiHintError("");
+    try {
+      await postJson("/game/ai-hint/consent", { accepted: true });
+      await loadAiHintStatus();
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        handleApiError(err, "Guest session expired.");
+      } else {
+        setAiHintError(err?.detail || err?.message || "Could not record AI consent.");
+      }
+    } finally {
+      setAiConsentLoading(false);
+    }
+  }
+
+  async function handleRequestAiHint(question) {
+    if (!activeMissionId) return;
+    setAiHintLoading(true);
+    setAiHintError("");
+    try {
+      const res = await postJson("/game/ai-hint", {
+        mission_id: activeMissionId,
+        question,
+      });
+      setAiHintReply(res);
+      await loadAiHintStatus();
+    } catch (err) {
+      if (err instanceof ApiHttpError && err.status === 429) {
+        setRateLimitSeconds(err.retryAfter || 15);
+        setAiHintError(
+          `AI hint rate limit reached — please wait ${err.retryAfter || 15}s before asking again.`
+        );
+      } else if (err instanceof ApiHttpError && err.status === 401) {
+        handleApiError(err, "Guest session expired.");
+      } else {
+        setAiHintError(err?.detail || err?.message || "Unable to fetch AI hint.");
+      }
+    } finally {
+      setAiHintLoading(false);
     }
   }
 
@@ -369,6 +484,10 @@ export function DetectiveTab() {
       setMissions([]);
       setProgress(null);
       setKaliData(null);
+      setAiHintStatus(null);
+      setAiHintReply(null);
+      setAiHintError("");
+      setLiveExamples(null);
       setGameView("dashboard");
       setRateLimitSeconds(0);
       setSaveReminderOpen(false);
@@ -591,6 +710,13 @@ export function DetectiveTab() {
           rateLimitSeconds={rateLimitSeconds}
           terminalRunning={terminalRunning}
           hintLoading={hintLoading}
+          aiHintStatus={aiHintStatus}
+          aiConsentLoading={aiConsentLoading}
+          aiHintLoading={aiHintLoading}
+          aiHintReply={aiHintReply}
+          aiHintError={aiHintError}
+          liveExamples={liveExamples}
+          liveExamplesLoading={liveExamplesLoading}
           submitting={submitting}
           answerFeedback={answerFeedback}
           errorMsg={errorMsg}
@@ -598,10 +724,16 @@ export function DetectiveTab() {
             setActiveMissionId(null);
             setActiveMission(null);
             setAnswerFeedback(null);
+            setAiHintReply(null);
+            setAiHintError("");
+            setLiveExamples(null);
             setErrorMsg("");
           }}
           onRunCommand={handleRunCommand}
           onRequestHint={handleRequestHint}
+          onAcceptAiConsent={handleAcceptAiConsent}
+          onRequestAiHint={handleRequestAiHint}
+          onInspectLiveDetection={onOpenLiveDetection}
           onSubmitAnswer={handleSubmitAnswer}
           onNextLevel={handleNextLevel}
         />

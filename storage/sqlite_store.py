@@ -553,6 +553,51 @@ class SQLiteEventStore:
                     );
                     """
                 )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_ai_hint_consent (
+                        session_hash TEXT PRIMARY KEY,
+                        consent_accepted INTEGER NOT NULL DEFAULT 0,
+                        accepted_at TEXT,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_ai_hint_usage (
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        hints_used INTEGER NOT NULL DEFAULT 0,
+                        last_requested_at TEXT NOT NULL,
+                        PRIMARY KEY (session_hash, mission_id),
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS game_ai_hint_rate_events (
+                        event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_hash TEXT NOT NULL,
+                        mission_id TEXT NOT NULL,
+                        requested_at TEXT NOT NULL,
+                        FOREIGN KEY (session_hash)
+                            REFERENCES game_guest_sessions(session_hash)
+                            ON DELETE CASCADE
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_game_ai_hint_rate_lookup
+                    ON game_ai_hint_rate_events(session_hash, mission_id, requested_at);
+                    """
+                )
 
     @staticmethod
     def _row_to_event(row: sqlite3.Row) -> SentinelEvent:
@@ -2903,6 +2948,7 @@ class SQLiteEventStore:
                 """,
                 (session_hash, level_id),
             ).fetchone()
+            conn.commit()
             return int(row["commands_used"]) if row is not None else 1
 
     def reveal_next_kali_hint(
@@ -3123,6 +3169,204 @@ class SQLiteEventStore:
                     "stars_earned": new_best,
                     "next_unlocked_level": None,
                 }
+            except BaseException:
+                conn.rollback()
+                raise
+
+    # --- Phase 14: Guest AI Hint Consent, Counts & Rate Limiting (Zero Raw Text Stored) ---
+
+    def get_guest_ai_hint_consent(self, session_hash: str) -> bool:
+        """Return whether this guest session explicitly accepted the AI hint privacy/cost notice."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT consent_accepted FROM game_ai_hint_consent WHERE session_hash = ?;",
+                (session_hash,),
+            ).fetchone()
+            return bool(row and int(row["consent_accepted"]) == 1)
+
+    def set_guest_ai_hint_consent(
+        self,
+        *,
+        session_hash: str,
+        accepted: bool,
+        now: datetime | None = None,
+    ) -> bool:
+        """Persist guest-session AI hint consent server-side (never in browser storage)."""
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess is None or sess["expires_at"] <= now_str:
+                    conn.rollback()
+                    return False
+                conn.execute(
+                    """
+                    INSERT INTO game_ai_hint_consent (session_hash, consent_accepted, accepted_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(session_hash) DO UPDATE SET
+                        consent_accepted = excluded.consent_accepted,
+                        accepted_at = excluded.accepted_at;
+                    """,
+                    (session_hash, 1 if accepted else 0, now_str if accepted else None),
+                )
+                conn.commit()
+                return True
+            except BaseException:
+                conn.rollback()
+                raise
+
+    def get_guest_ai_hint_counts(
+        self, session_hash: str
+    ) -> tuple[int, dict[str, int]]:
+        """Return (session_total_ai_hints, per_mission_ai_hints) integers only."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT mission_id, hints_used
+                FROM game_ai_hint_usage
+                WHERE session_hash = ?;
+                """,
+                (session_hash,),
+            ).fetchall()
+        per_mission: dict[str, int] = {}
+        total = 0
+        for row in rows:
+            cnt = int(row["hints_used"])
+            per_mission[str(row["mission_id"])] = cnt
+            total += cnt
+        return total, per_mission
+
+    def record_ai_hint_request_if_allowed(
+        self,
+        *,
+        session_hash: str,
+        mission_id: str,
+        level_number: int,
+        max_per_mission_per_minute: int,
+        max_per_mission: int,
+        max_per_session: int,
+        window_seconds: int = 60,
+        now: datetime | None = None,
+    ) -> tuple[bool, int, str, int, int]:
+        """Atomically verify session, unlock, consent, per-minute, per-mission, and session caps.
+
+        Never stores raw questions or replies — only timestamps and integer counts.
+        Returns (allowed, retry_after_seconds, reason, mission_used, session_used).
+        """
+        now_dt = now or datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        now_str = _format_utc_ts(now_dt)
+        cutoff_dt = now_dt - timedelta(seconds=window_seconds)
+        cutoff_str = _format_utc_ts(cutoff_dt)
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                sess = conn.execute(
+                    "SELECT expires_at FROM game_guest_sessions WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if sess is None or sess["expires_at"] <= now_str:
+                    conn.rollback()
+                    return False, 0, "invalid_session", 0, 0
+
+                gp = conn.execute(
+                    "SELECT current_unlocked_level FROM game_guest_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                up = conn.execute(
+                    "SELECT unverified_unlocked_level FROM game_guest_unverified_progress WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                unlocked_level = max(
+                    int(gp["current_unlocked_level"]) if gp is not None else 1,
+                    int(up["unverified_unlocked_level"]) if up is not None else 1,
+                )
+                if level_number > unlocked_level:
+                    conn.rollback()
+                    return False, 0, "locked", 0, 0
+
+                c_row = conn.execute(
+                    "SELECT consent_accepted FROM game_ai_hint_consent WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchone()
+                if not c_row or int(c_row["consent_accepted"]) != 1:
+                    conn.rollback()
+                    return False, 0, "consent_required", 0, 0
+
+                conn.execute(
+                    "DELETE FROM game_ai_hint_rate_events WHERE session_hash = ? AND requested_at <= ?;",
+                    (session_hash, cutoff_str),
+                )
+
+                # Load current integer counts
+                usage_rows = conn.execute(
+                    "SELECT mission_id, hints_used FROM game_ai_hint_usage WHERE session_hash = ?;",
+                    (session_hash,),
+                ).fetchall()
+                mission_used = 0
+                session_used = 0
+                for ur in usage_rows:
+                    cnt = int(ur["hints_used"])
+                    session_used += cnt
+                    if str(ur["mission_id"]) == mission_id:
+                        mission_used = cnt
+
+                if session_used >= max_per_session:
+                    conn.commit()
+                    return False, 3600, "session_cap", mission_used, session_used
+                if mission_used >= max_per_mission:
+                    conn.commit()
+                    return False, 3600, "mission_cap", mission_used, session_used
+
+                rate_rows = conn.execute(
+                    """
+                    SELECT requested_at
+                    FROM game_ai_hint_rate_events
+                    WHERE session_hash = ? AND mission_id = ? AND requested_at > ?
+                    ORDER BY requested_at ASC;
+                    """,
+                    (session_hash, mission_id, cutoff_str),
+                ).fetchall()
+                if len(rate_rows) >= max_per_mission_per_minute:
+                    oldest_dt = datetime.fromisoformat(rate_rows[0]["requested_at"])
+                    if oldest_dt.tzinfo is None:
+                        oldest_dt = oldest_dt.replace(tzinfo=timezone.utc)
+                    elapsed = max(0.0, (now_dt - oldest_dt).total_seconds())
+                    retry_after = max(1, int(window_seconds - elapsed) + 1)
+                    conn.commit()
+                    return False, retry_after, "rate_limit", mission_used, session_used
+
+                conn.execute(
+                    """
+                    INSERT INTO game_ai_hint_rate_events (session_hash, mission_id, requested_at)
+                    VALUES (?, ?, ?);
+                    """,
+                    (session_hash, mission_id, now_str),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO game_ai_hint_usage (
+                        session_hash, mission_id, hints_used, last_requested_at
+                    )
+                    VALUES (?, ?, 1, ?)
+                    ON CONFLICT(session_hash, mission_id) DO UPDATE SET
+                        hints_used = game_ai_hint_usage.hints_used + 1,
+                        last_requested_at = excluded.last_requested_at;
+                    """,
+                    (session_hash, mission_id, now_str),
+                )
+                conn.commit()
+                return True, 0, "ok", mission_used + 1, session_used + 1
             except BaseException:
                 conn.rollback()
                 raise

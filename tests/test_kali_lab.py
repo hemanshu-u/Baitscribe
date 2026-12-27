@@ -193,9 +193,14 @@ def test_kali_progression_xp_hints_isolation_and_delete_wipe(tmp_path: Path) -> 
     p2 = g2.get("/game/kali/levels").json()
     assert p2["current_unlocked_level"] == 1 and p2["total_xp"] == 0
 
-    # Shell escape blocked inside Kali terminal
+    # Shell escape blocked inside Kali terminal and command count persists accurately in SQLite
     bad = g1.post("/game/kali/terminal", json={"level_id": "kali-01-hidden-dotfile", "command": "ls; whoami"}).json()
     assert bad["ok"] is False
+
+    # Run a valid Kali command -> total_commands_run increments persistently
+    ok_cmd = g1.post("/game/kali/terminal", json={"level_id": "kali-01-hidden-dotfile", "command": "ls -la"})
+    assert ok_cmd.status_code == 200
+    assert g1.get("/game/kali/levels").json()["total_commands_run"] == 2
 
     # DELETE /game/session wipes Kali progress completely
     assert g1.delete("/game/session").status_code == 200

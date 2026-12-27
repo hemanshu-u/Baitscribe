@@ -999,3 +999,91 @@ class ByokRuntimeManager:
             False,
             f"Summary generated cleanly using {PROVIDER_SPECS[provider].display_name} ({model_id}).",
         )
+
+    def is_ready_for_game_hints(self) -> tuple[bool, str | None, str | None]:
+        """Return (ready, provider_label, model_id) without ever exposing secrets."""
+        with self._lock:
+            ready = bool(
+                self._enabled
+                and self._provider is not None
+                and self._api_key
+                and self._model
+                and self._consented_providers.get(self._provider, False)
+            )
+            if not ready or self._provider is None:
+                return False, None, None
+            return True, PROVIDER_SPECS[self._provider].display_name, self._model
+
+    def request_game_hint(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> dict[str, object]:
+        """Invoke existing BYOK provider once for a bounded SOC Detective hint.
+
+        Never returns or leaks API keys, reuses existing endpoints, consent, timeout,
+        per-minute quota, and zero-retry policy.
+        """
+        with self._lock:
+            enabled = self._enabled
+            provider = self._provider
+            kimi_tier = self._kimi_tier
+            model_id = self._model
+            api_key = self._api_key
+            has_consent = bool(
+                provider is not None and self._consented_providers.get(provider, False)
+            )
+
+        if not enabled or provider is None or not api_key or not model_id or not has_consent:
+            return {
+                "configured": False,
+                "ok": False,
+                "reason": "unconfigured",
+                "provider_label": None,
+                "model": None,
+                "reply": "",
+                "key_leaked": False,
+            }
+
+        label = PROVIDER_SPECS[provider].display_name
+        with self._lock:
+            self._prune_and_check_rate_limit()
+
+        try:
+            raw_reply = self._send_completion_once(
+                provider=provider,
+                kimi_tier=kimi_tier,
+                api_key=api_key,
+                model_id=model_id,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                max_tokens=min(240, self.settings.byok_max_output_tokens),
+            )
+        except Exception as exc:
+            safe_err = _scrub_secret_from_text(str(exc), api_key)
+            with self._lock:
+                self._last_error = safe_err
+            return {
+                "configured": True,
+                "ok": False,
+                "reason": "provider_error",
+                "provider_label": label,
+                "model": model_id,
+                "reply": "",
+                "key_leaked": False,
+                "message": safe_err,
+            }
+
+        with self._lock:
+            self._last_error = None
+        key_leaked = bool(api_key and api_key in raw_reply)
+        return {
+            "configured": True,
+            "ok": True,
+            "reason": "ok",
+            "provider_label": label,
+            "model": model_id,
+            "reply": "" if key_leaked else raw_reply,
+            "key_leaked": key_leaked,
+        }

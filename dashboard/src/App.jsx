@@ -612,7 +612,27 @@ export function App() {
 
       <main>
         {activeTab === "detective" ? (
-          <DetectiveTab />
+          <DetectiveTab
+            aiConfigVersion={`${Boolean(aiConfig?.enabled && aiConfig?.key_present)}:${aiConfig?.provider || ""}:${aiConfig?.model || ""}`}
+            onOpenLiveDetection={async (detId, filterMeta) => {
+              if (detId) {
+                setFilters(DEFAULT_FILTERS);
+                setOffset(0);
+                setActiveTab("detections");
+                await loadDetailForDetection(detId);
+              } else {
+                const dtype = filterMeta?.detection_types?.[0] || "";
+                const mitreId = filterMeta?.mitre_id || "";
+                setFilters({
+                  ...DEFAULT_FILTERS,
+                  ...(dtype ? { detection_type: dtype } : {}),
+                  ...(mitreId ? { mitre_id: mitreId } : {}),
+                });
+                setOffset(0);
+                setActiveTab("detections");
+              }
+            }}
+          />
         ) : loading && !hasDataRef.current ? (
           <div className="panel">
             <div className="state-box">Loading BaitScribe SOC telemetry...</div>

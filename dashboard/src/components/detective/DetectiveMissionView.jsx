@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { DetectiveTerminal } from "./DetectiveTerminal";
 
+const AI_STARTER_QUESTIONS = [
+  "Which command flags help here?",
+  "How do I filter out benign noise?",
+  "What log field should I focus on?",
+];
+
 function previewStars(hintsUsed, wrongAttempts) {
   const h = Math.max(0, Number(hintsUsed || 0));
   const w = Math.max(0, Number(wrongAttempts || 0));
@@ -26,12 +32,22 @@ export function DetectiveMissionView({
   rateLimitSeconds = 0,
   terminalRunning = false,
   hintLoading = false,
+  aiHintStatus = null,
+  aiConsentLoading = false,
+  aiHintLoading = false,
+  aiHintReply = null,
+  aiHintError = "",
+  liveExamples = null,
+  liveExamplesLoading = false,
   submitting = false,
   answerFeedback = null,
   errorMsg = "",
   onBackToMap,
   onRunCommand,
   onRequestHint,
+  onAcceptAiConsent = null,
+  onRequestAiHint = null,
+  onInspectLiveDetection = null,
   onSubmitAnswer,
   onNextLevel,
 }) {
@@ -41,6 +57,7 @@ export function DetectiveMissionView({
   const [multiChoices, setMultiChoices] = useState([]);
   const [listItems, setListItems] = useState([]);
   const [newItemInput, setNewItemInput] = useState("");
+  const [aiQuestion, setAiQuestion] = useState("");
 
   useEffect(() => {
     setTextAnswer("");
@@ -48,6 +65,7 @@ export function DetectiveMissionView({
     setSingleChoice("");
     setListItems([]);
     setNewItemInput("");
+    setAiQuestion("");
     if (mission?.choice_questions) {
       setMultiChoices(mission.choice_questions.map(() => ""));
     } else {
@@ -263,6 +281,172 @@ export function DetectiveMissionView({
                   </li>
                 ))}
               </ol>
+            )}
+          </section>
+
+          {/* Optional BYOK AI Coach (off by default, consent-gated, never sees answer key or logs) */}
+          <section className="panel det-ai-panel" aria-label="Optional AI coach">
+            <div className="det-ai-head">
+              <div>
+                <h3 className="det-card-title" style={{ margin: 0 }}>
+                  Optional AI Coach
+                </h3>
+                <span className="det-muted det-small">
+                  Uses owner AI Settings · Never changes XP or stars
+                </span>
+              </div>
+              {aiHintStatus?.available ? (
+                <span className="det-badge det-badge-open mono">
+                  ON · {aiHintStatus.provider_label}
+                </span>
+              ) : (
+                <span className="det-badge det-badge-neutral mono">AI HINTS: OFF</span>
+              )}
+            </div>
+
+            {!aiHintStatus?.available ? (
+              <p className="det-muted det-small" style={{ margin: "8px 0 0" }}>
+                Optional AI hints are off because no BYOK API key is configured in{" "}
+                <strong>AI Settings</strong>. Static 3-tier hints above still work offline,
+                and nothing is sent anywhere. Guests never enter or view API keys.
+              </p>
+            ) : !aiHintStatus.guest_consent_accepted ? (
+              <div className="det-ai-consent-box" role="region" aria-label="AI hint privacy notice">
+                <div className="det-ai-consent-title">
+                  Before your first AI hint ({aiHintStatus.provider_label} ·{" "}
+                  <span className="mono">{aiHintStatus.model}</span>)
+                </div>
+                <ul className="det-ai-consent-list">
+                  <li>
+                    <strong>Sent to provider:</strong> this mission&apos;s story, task, allowed
+                    command names, static hints already revealed, and your question (max 300 chars).
+                  </li>
+                  <li>
+                    <strong>Never sent:</strong> log files, terminal commands/output, choice
+                    options, answer key, progress, session ID, or real IPs.
+                  </li>
+                  <li>
+                    <strong>Notice:</strong> requests may cost the app owner money, and AI hints
+                    can be wrong. Stored for this guest session only (never in browser storage).
+                  </li>
+                </ul>
+                {aiHintError && (
+                  <div className="banner banner-offline" role="alert">
+                    <span>{aiHintError}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={aiConsentLoading || !onAcceptAiConsent}
+                  onClick={() => onAcceptAiConsent?.()}
+                >
+                  {aiConsentLoading
+                    ? "Recording consent..."
+                    : "I Understand — Enable AI Hints"}
+                </button>
+              </div>
+            ) : (
+              <div className="det-ai-body">
+                {(() => {
+                  const usedM = Number(aiHintStatus.mission_usage?.[mission.id] || 0);
+                  const maxM = Number(aiHintStatus.per_mission_limit || 10);
+                  const usedS = Number(aiHintStatus.used_in_session || 0);
+                  const maxS = Number(aiHintStatus.per_session_limit || 40);
+                  const quotaExhausted = usedM >= maxM || usedS >= maxS;
+                  return (
+                    <>
+                      <div className="det-chip-group">
+                        {AI_STARTER_QUESTIONS.map((sample) => (
+                          <button
+                            key={sample}
+                            type="button"
+                            className="det-chip"
+                            disabled={aiHintLoading || rateLimitSeconds > 0 || quotaExhausted}
+                            onClick={() => setAiQuestion(sample)}
+                          >
+                            {sample}
+                          </button>
+                        ))}
+                      </div>
+
+                      <form
+                        className="det-ai-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const trimmed = aiQuestion.trim();
+                          if (!trimmed || aiHintLoading || rateLimitSeconds > 0 || quotaExhausted) {
+                            return;
+                          }
+                          onRequestAiHint?.(trimmed);
+                        }}
+                      >
+                        <label htmlFor="det-ai-question" className="det-small">
+                          Ask a concise investigation question (max 300 chars)
+                        </label>
+                        <textarea
+                          id="det-ai-question"
+                          className="input det-ai-textarea"
+                          rows={2}
+                          maxLength={300}
+                          placeholder="e.g. Which command flags help separate real failures from typos?"
+                          value={aiQuestion}
+                          onChange={(e) => setAiQuestion(e.target.value)}
+                          disabled={aiHintLoading || rateLimitSeconds > 0 || quotaExhausted}
+                        />
+                        <div className="det-ai-foot">
+                          <span className="det-muted det-small mono">
+                            {aiQuestion.length}/300 · Level {Math.max(0, maxM - usedM)}/{maxM} · Session{" "}
+                            {Math.max(0, maxS - usedS)}/{maxS} left
+                          </span>
+                          <button
+                            type="submit"
+                            className="btn btn-sm btn-primary"
+                            disabled={
+                              aiHintLoading ||
+                              rateLimitSeconds > 0 ||
+                              quotaExhausted ||
+                              aiQuestion.trim().length === 0
+                            }
+                          >
+                            {aiHintLoading ? "Asking AI..." : "Ask AI Coach"}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                  );
+                })()}
+
+                {aiHintError && (
+                  <div className="banner banner-offline" role="alert">
+                    <span>{aiHintError}</span>
+                  </div>
+                )}
+
+                {aiHintReply && (
+                  <div className="det-ai-reply" role="status">
+                    <div className="det-ai-reply-head">
+                      <span
+                        className={`det-badge ${
+                          aiHintReply.fallback_used ? "det-badge-unverified" : "det-badge-open"
+                        }`}
+                      >
+                        {aiHintReply.label || "AI hint (may be wrong)"}
+                      </span>
+                      {aiHintReply.provider_label && (
+                        <span className="det-muted det-small mono">
+                          {aiHintReply.provider_label}
+                          {aiHintReply.model ? ` · ${aiHintReply.model}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    <p className="det-ai-reply-text">{aiHintReply.hint}</p>
+                    <p className="det-muted det-small" style={{ margin: 0 }}>
+                      {aiHintReply.notice}
+                    </p>
+                  </div>
+                )}
+              </div>
             )}
           </section>
 
@@ -500,6 +684,93 @@ export function DetectiveMissionView({
               </div>
             )}
           </section>
+
+          {/* See It Live in BaitScribe SOC Learning Links */}
+          {(liveExamples || liveExamplesLoading) && (
+            <section className="panel det-live-panel" aria-label="See it live in SOC">
+              <div className="det-ai-head">
+                <div>
+                  <span className="det-eyebrow mono">SEE IT LIVE // SANITIZED HONEYPOT BRIDGE</span>
+                  <h3 className="det-card-title" style={{ margin: "2px 0 0" }}>
+                    {liveExamples?.topic_label || "Matching Live SOC Detections"}
+                  </h3>
+                </div>
+                {liveExamples?.mitre_id ? (
+                  <span className="det-badge det-badge-verified mono">
+                    {liveExamples.mitre_id}
+                  </span>
+                ) : liveExamples?.spoiler_protected ? (
+                  <span className="det-badge det-badge-neutral mono">SOLVE TO UNLOCK</span>
+                ) : null}
+              </div>
+
+              {liveExamplesLoading && !liveExamples ? (
+                <p className="det-muted det-small" style={{ margin: "8px 0 0" }}>
+                  Checking sanitized live honeypot detections...
+                </p>
+              ) : liveExamples && !liveExamples.unlocked_for_live ? (
+                <p className="det-muted det-small" style={{ margin: "8px 0 0" }}>
+                  {liveExamples.notice}
+                </p>
+              ) : liveExamples ? (
+                <div className="det-live-body">
+                  <p className="det-muted det-small" style={{ margin: 0 }}>
+                    {liveExamples.bridge_note}
+                  </p>
+                  {liveExamples.examples && liveExamples.examples.length > 0 ? (
+                    <div className="det-live-list">
+                      {liveExamples.examples.map((ex) => (
+                        <div key={ex.detection_id} className="det-live-card">
+                          <div className="det-live-card-top">
+                            <span className="det-badge det-badge-neutral mono">
+                              {ex.severity.toUpperCase()} · {ex.detection_type}
+                            </span>
+                            <span className="det-muted det-small mono">
+                              {ex.mitre_id} · score {Number(ex.heuristic_score).toFixed(2)} ·{" "}
+                              {ex.event_count} ev
+                            </span>
+                          </div>
+                          <p className="det-live-summary">{ex.summary}</p>
+                          <div className="det-live-snippet mono">
+                            {ex.sanitized_evidence_preview}
+                          </div>
+                          {onInspectLiveDetection && (
+                            <div className="det-live-actions">
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                onClick={() =>
+                                  onInspectLiveDetection(ex.detection_id, liveExamples)
+                                }
+                              >
+                                Inspect Live Detection →
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="det-live-empty">
+                      <p className="det-muted det-small" style={{ margin: 0 }}>
+                        No captured detections for this rule in SQLite yet.{" "}
+                        {liveExamples.how_to_try_locally}
+                      </p>
+                      {onInspectLiveDetection && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => onInspectLiveDetection(null, liveExamples)}
+                        >
+                          Open Detections View →
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </section>
+          )}
         </div>
 
         {/* Right column: Projector-friendly Terminal */}

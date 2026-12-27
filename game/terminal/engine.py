@@ -795,7 +795,7 @@ def _run_stage(
                         continue
                     else:
                         raise _CommandExecutionError(
-                            f"grep: unsupported option '-{flag_ch}' (only fixed-string -i, -v, -c are allowed)."
+                            f"grep: unsupported option '-{_safe_error_label(flag_ch, 1)}' (only fixed-string -i, -v, -c are allowed)."
                         )
             else:
                 positional.append(arg)
@@ -843,7 +843,7 @@ def _run_stage(
                         show_c = True
                     else:
                         raise _CommandExecutionError(
-                            f"wc: unsupported option '-{flag_ch}' (allowed: -l, -w, -c)."
+                            f"wc: unsupported option '-{_safe_error_label(flag_ch, 1)}' (allowed: -l, -w, -c)."
                         )
             elif file_arg is None:
                 file_arg = arg
@@ -882,7 +882,7 @@ def _run_stage(
                         numeric = True
                     else:
                         raise _CommandExecutionError(
-                            f"sort: unsupported option '-{flag_ch}' (allowed: -r, -n)."
+                            f"sort: unsupported option '-{_safe_error_label(flag_ch, 1)}' (allowed: -r, -n)."
                         )
             elif file_arg is None:
                 file_arg = arg

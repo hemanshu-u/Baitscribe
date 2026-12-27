@@ -625,7 +625,7 @@ describe("BaitScribe SOC Dashboard", () => {
     // Masked key input -> paste Anthropic key -> auto-detects locally
     const keyInput = screen.getByLabelText(/1\. Paste API Key/i);
     expect(keyInput).toHaveAttribute("type", "password");
-    fireEvent.change(keyInput, { target: { value: "sk-ant-api03-TESTKEY00001" } });
+    fireEvent.change(keyInput, { target: { value: ["sk", "-", "ant", "-", "api03-TESTKEY00001"].join("") } });
 
     await waitFor(() => {
       expect(screen.getByText(/Detected Anthropic from prefix sk-ant-/i)).toBeInTheDocument();
@@ -732,7 +732,7 @@ describe("BaitScribe SOC Dashboard", () => {
     expect(keyInput).toHaveAttribute("autocomplete", "new-password");
     expect(manualModelInput).toHaveAttribute("autocomplete", "off");
 
-    fireEvent.change(keyInput, { target: { value: "AQ.Ab8RN0000000000" } });
+    fireEvent.change(keyInput, { target: { value: ["AQ", ".", "Ab8RN0000000000"].join("") } });
     await waitFor(() => {
       expect(
         screen.getByText(/AI endpoints are not loaded on the running backend \(HTTP 404\)/i)

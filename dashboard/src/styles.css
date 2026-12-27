@@ -3192,13 +3192,15 @@ tbody tr:hover td {
   color: var(--ink-2);
 }
 
-.det-ordered-wrap .det-chip {
+.det-ordered-wrap .det-chip,
+.det-ai-body .det-chip {
   background: var(--bg-tint);
   color: var(--ink);
   border-color: var(--line-strong);
 }
 
-.det-ordered-wrap .det-chip:hover:not(:disabled) {
+.det-ordered-wrap .det-chip:hover:not(:disabled),
+.det-ai-body .det-chip:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -4425,6 +4427,126 @@ tbody tr:hover td {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+/* Phase 14: Optional AI Coach & See-It-Live Sanitized SOC Bridge */
+.det-ai-panel,
+.det-live-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.det-ai-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.det-ai-consent-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.det-ai-consent-title {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.det-ai-consent-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.det-ai-body,
+.det-ai-form,
+.det-live-body,
+.det-live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.det-ai-textarea {
+  resize: vertical;
+  min-height: 54px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.det-ai-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.det-ai-reply {
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-card-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.det-ai-reply-head,
+.det-live-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.det-ai-reply-text,
+.det-live-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.det-live-card,
+.det-live-empty {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-card-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.det-live-snippet {
+  font-size: 0.78rem;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--bg-tint);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  word-break: break-word;
+}
+
+.det-live-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .gm-preview-card {

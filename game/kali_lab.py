@@ -14,6 +14,8 @@ import base64
 import codecs
 import hashlib
 import hmac
+import math
+import time
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -27,6 +29,13 @@ _KALI_HOME = "/home/kali"
 _ROOT_HOME = "/root"
 _MAX_OUTPUT_LINES = 100
 _MAX_OUTPUT_BYTES = 8192
+_MAX_LINES_READ = 500
+_TIMEOUT_SECONDS = 0.25
+
+
+def _safe_tok(raw: str, max_len: int = 24) -> str:
+    cleaned = "".join(ch for ch in str(raw)[:max_len] if 32 <= ord(ch) <= 126 and ch not in ("\r", "\n"))
+    return cleaned or "input"
 
 
 @dataclass(frozen=True)
@@ -689,9 +698,12 @@ def execute_kali_command(
     stdin_lines: list[str] | None = None
     cur_cwd = safe_cwd
     cur_root = safe_root
+    deadline = time.perf_counter() + _TIMEOUT_SECONDS
 
     def _run_one(stage: tuple[str, ...], inp: list[str] | None, eff_root: bool) -> tuple[list[str], bool, str | None]:
         nonlocal cur_cwd, cur_root
+        if time.perf_counter() > deadline:
+            return [], False, "Command execution timed out inside simulated Kali sandbox."
         cmd = stage[0]
         args = stage[1:]
 
@@ -784,11 +796,11 @@ def execute_kali_command(
                 cur_root = False
                 cur_cwd = _KALI_HOME
                 return ["[simulated] Returned to kali session."], True, None
-            return [], False, f"su: unknown simulated user '{target[:20]}'"
+            return [], False, f"su: unknown simulated user '{_safe_tok(target, 20)}'"
         if cmd == "cd":
             target = _norm_path(args[0] if args else "", cur_cwd, eff_root)
             if target not in level.dirs:
-                return [], False, f"cd: {args[0] if args else target}: No such directory"
+                return [], False, f"cd: {_safe_tok(args[0] if args else target)}: No such directory"
             if (target == _ROOT_HOME or target.startswith(_ROOT_HOME + "/")) and not eff_root:
                 return [], False, "cd: /root: Permission denied (use 'sudo su -')"
             cur_cwd = target
@@ -868,13 +880,15 @@ def execute_kali_command(
 
         # Helper to pull lines from file operand or stdin
         def _load_lines(file_operand: str | None) -> tuple[list[str] | None, str | None]:
+            if time.perf_counter() > deadline:
+                return None, "Command execution timed out inside simulated Kali sandbox."
             if file_operand is not None:
                 text, err = _read_virtual_file(level, file_operand, cur_cwd, eff_root)
                 if err is not None or text is None:
-                    return None, err or "file read error"
-                return text.splitlines(), None
+                    return None, _safe_tok(err or "file read error", 80)
+                return text.splitlines()[:_MAX_LINES_READ], None
             if inp is not None:
-                return list(inp), None
+                return list(inp[:_MAX_LINES_READ]), None
             return None, f"{cmd}: missing file operand (or piped input)"
 
         if cmd == "cat":
@@ -934,7 +948,7 @@ def execute_kali_command(
                         elif fl == "c":
                             count_only = True
                         else:
-                            return [], False, f"grep: unsupported option '-{fl}'"
+                            return [], False, f"grep: unsupported option '-{_safe_tok(fl, 1)}'"
                 else:
                     pos_args.append(a)
             if not pos_args:
@@ -957,9 +971,10 @@ def execute_kali_command(
                 return [], False, err
             if num:
                 def _num_key(s: str) -> float:
-                    tok = s.strip().split(" ", 1)[0]
+                    tok = s.strip().split(" ", 1)[0][:32]
                     try:
-                        return float(tok)
+                        val = float(tok)
+                        return val if math.isfinite(val) else 0.0
                     except ValueError:
                         return 0.0
                 return sorted(lines, key=_num_key, reverse=rev), True, None
@@ -1048,7 +1063,7 @@ def execute_kali_command(
                 i += 1
             if not field_spec or len(delim) != 1:
                 return [], False, 'cut: usage: cut -d "<char>" -f <col> [file]'
-            cols = [int(c) for c in field_spec.split(",") if c.isdigit() and int(c) >= 1]
+            cols = [int(c) for c in field_spec.split(",") if c.isdigit() and 1 <= int(c) <= 64][:20]
             if not cols:
                 return [], False, "cut: invalid field index"
             lines, err = _load_lines(f_arg)
@@ -1138,7 +1153,7 @@ def execute_kali_command(
                 return [f"{args[0]}: ASCII text (simulated in-memory file, {sz} bytes)"], True, None
             return [f"  File: {args[0]} (simulated)", f"  Size: {sz} bytes"], True, None
 
-        return [], False, f"command not found: {cmd[:24]}. Type 'help' to list Kali Lab commands."
+        return [], False, f"command not found: {_safe_tok(cmd)}. Type 'help' to list Kali Lab commands."
 
     for stage in pipeline.stages:
         out_lines, ok, err_msg = _run_one(stage, stdin_lines, cur_root)

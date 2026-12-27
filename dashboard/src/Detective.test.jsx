@@ -724,4 +724,289 @@ describe("SOC Detective Tab (Phase 13)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Remind me later/i }));
     expect(screen.queryByRole("dialog", { name: /Save progress reminder/i })).not.toBeInTheDocument();
   });
+
+  it("supports Phase 14 optional AI hints (OFF offline notice, consent notice, guarded inert reply) and See It Live links", async () => {
+    const missions = makeSampleMissions(2);
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    let consentAccepted = false;
+    let aiAvailable = false;
+    let liveUnlocked = false;
+    const inspectedLive = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init = {}) => {
+        const p = String(url);
+        if (p === "/game/session") return jsonResp({ status: "active" });
+        if (p === "/game/missions") return jsonResp({ missions });
+        if (p === `/game/missions/${missions[0].id}`) return jsonResp(missions[0]);
+        if (p === `/game/missions/${missions[1].id}`) return jsonResp(missions[1]);
+        if (p === "/game/progress") return jsonResp(makeProgress(missions, { unlockedLevel: 2 }));
+        if (p === "/game/demo-saves") return jsonResp({ notice: "unverified", saves: buildDemoSaves() });
+        if (p === "/game/kali/levels") return jsonResp(makeKaliData());
+        if (p === "/game/ai-hint/status") {
+          return jsonResp({
+            available: aiAvailable,
+            provider_label: aiAvailable ? "Google Gemini" : null,
+            model: aiAvailable ? "gemini-2.5-flash" : null,
+            guest_consent_accepted: consentAccepted,
+            per_mission_limit: 10,
+            per_mission_per_minute_limit: 3,
+            per_session_limit: 40,
+            used_in_session: consentAccepted && aiAvailable ? 1 : 0,
+            mission_usage: {},
+          });
+        }
+        if (p === "/game/ai-hint/consent") {
+          consentAccepted = true;
+          return jsonResp({
+            guest_consent_accepted: true,
+            notice: "AI hints enabled for this guest session only.",
+          });
+        }
+        if (p === "/game/ai-hint") {
+          return jsonResp({
+            mission_id: missions[0].id,
+            ok: true,
+            fallback_used: false,
+            label: "AI hint (may be wrong)",
+            provider_label: "Google Gemini",
+            model: "gemini-2.5-flash",
+            hint: `Use grep safely — ignored ${XSS_SCRIPT} test.`,
+            notice: "AI hint (may be wrong) via Google Gemini (gemini-2.5-flash).",
+            used_for_mission: 1,
+            remaining_for_mission: 9,
+            used_in_session: 1,
+            remaining_in_session: 39,
+          });
+        }
+        if (p.endsWith("/live-examples")) {
+          if (!liveUnlocked) {
+            return jsonResp({
+              mission_id: missions[0].id,
+              unlocked_for_live: false,
+              spoiler_protected: true,
+              topic_label: "Live SOC Detection Link Locked",
+              detection_types: [],
+              mitre_id: null,
+              bridge_note: "",
+              how_to_try_locally: "",
+              notice: "Complete this investigation first to unlock live SOC links.",
+              examples: [],
+            });
+          }
+          return jsonResp({
+            mission_id: missions[0].id,
+            unlocked_for_live: true,
+            spoiler_protected: false,
+            topic_label: "SSH Brute Force (MITRE T1110)",
+            detection_types: ["brute_force"],
+            mitre_id: "T1110",
+            bridge_note: "Detected on local 127.0.0.1 SSH/HTTP traps.",
+            how_to_try_locally: "Submit 3 failed logins.",
+            notice: "Sanitized local detections.",
+            examples: [
+              {
+                detection_id: "det-live-1",
+                detection_type: "brute_force",
+                mitre_id: "T1110",
+                mitre_name: "Brute Force",
+                mitre_tactic: "Credential Access",
+                severity: "high",
+                heuristic_score: 0.91,
+                event_count: 5,
+                created_at_utc: "2026-12-27T08:00:00Z",
+                summary: "5 failed SSH attempts detected safely.",
+                sanitized_evidence_preview: "[ssh:ssh_login_failed] Failed password [REDACTED_IP]",
+              },
+            ],
+          });
+        }
+        throw new Error(`Unexpected ${p}`);
+      })
+    );
+
+    const { container } = render(
+      <DetectiveTab
+        onOpenLiveDetection={(detId) => inspectedLive.push(detId)}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Play SOC Detective/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Play SOC Detective/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Numeric Check")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText("Numeric Check").closest("button"));
+
+    // 1. When AI is OFF -> shows clear offline static-hints message and zero API key fields
+    await waitFor(() => {
+      expect(screen.getByText(/Static 3-tier hints above still work offline/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Complete this investigation first to unlock live SOC links/i)).toBeInTheDocument();
+
+    // 2. Owner enables AI in AI Settings & user returns -> notice gate requires explicit click
+    aiAvailable = true;
+    liveUnlocked = true;
+    fireEvent.click(screen.getByRole("button", { name: /Back to Level Map/i }));
+    fireEvent.click(screen.getByText("Numeric Check").closest("button"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/may cost the app owner money/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /Ask AI Coach/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /I Understand — Enable AI Hints/i }));
+    const questionBox = await screen.findByLabelText(/Ask a concise investigation question/i);
+    expect(questionBox).toHaveAttribute("maxLength", "300");
+
+    fireEvent.change(questionBox, { target: { value: "Which grep flag counts failures?" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ask AI Coach/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/AI hint \(may be wrong\)/i).length).toBeGreaterThanOrEqual(1);
+    });
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.textContent).toContain("Google Gemini");
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    // 3. See It Live unlocked card links directly to Inspect Live Detection
+    fireEvent.click(screen.getByRole("button", { name: /Inspect Live Detection/i }));
+    expect(inspectedLive).toEqual(["det-live-1"]);
+  });
+
+  it("renders all Phase 15 XSS payloads (svg, javascript:, entities, long text) as inert text across every Detective surface", async () => {
+    const svgXss = '<svg onload="alert(1)"></svg>';
+    const jsLink = "javascript:alert(1)";
+    const entities = "&lt;script&gt;alert(2)&lt;/script&gt;";
+    const longStr = "L".repeat(600);
+    const xssMission = {
+      ...makeSampleMissions(1)[0],
+      title: `Case ${svgXss} ${jsLink}`,
+      story: `Story ${XSS_SCRIPT} ${XSS_IMG} ${entities}`,
+      task: `Task ${svgXss} ${longStr}`,
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const p = String(url);
+        if (p === "/game/session") return jsonResp({ status: "active" });
+        if (p === "/game/missions") return jsonResp({ missions: [xssMission] });
+        if (p === `/game/missions/${xssMission.id}`) return jsonResp(xssMission);
+        if (p === "/game/progress") {
+          return jsonResp(
+            makeProgress([xssMission], {
+              unlockedLevel: 1,
+              revealedHints: {
+                [xssMission.id]: [{ tier: 1, text: `Hint ${svgXss} ${jsLink}` }],
+              },
+            })
+          );
+        }
+        if (p === "/game/demo-saves") return jsonResp({ notice: "unverified", saves: buildDemoSaves() });
+        if (p === "/game/kali/levels") return jsonResp(makeKaliData());
+        if (p === "/game/terminal") {
+          return jsonResp({ output: `${XSS_SCRIPT} ${svgXss} ${jsLink}`, truncated: false, ok: true });
+        }
+        if (p === "/game/ai-hint/status") {
+          return jsonResp({
+            available: true,
+            provider_label: "OpenAI",
+            model: "gpt-4o-mini",
+            guest_consent_accepted: true,
+            per_mission_limit: 10,
+            per_mission_per_minute_limit: 3,
+            per_session_limit: 40,
+            used_in_session: 0,
+            mission_usage: {},
+          });
+        }
+        if (p === "/game/ai-hint") {
+          return jsonResp({
+            mission_id: xssMission.id,
+            ok: true,
+            fallback_used: false,
+            label: "AI hint (may be wrong)",
+            provider_label: "OpenAI",
+            model: "gpt-4o-mini",
+            hint: `Reply ${XSS_IMG} ${svgXss} ${entities}`,
+            notice: `Notice ${jsLink}`,
+            used_for_mission: 1,
+            remaining_for_mission: 9,
+            used_in_session: 1,
+            remaining_in_session: 39,
+          });
+        }
+        if (p === "/game/import") {
+          return jsonResp({
+            status: "imported",
+            verification_status: "unverified",
+            imported_levels_count: 1,
+            skipped_verified_count: 0,
+            unverified_unlocked_level: 1,
+            effective_unlocked_level: 1,
+            verified_total_xp: 0,
+            unverified_total_xp: 100,
+            notice: `Import ${svgXss} ${XSS_IMG}`,
+          });
+        }
+        if (p.endsWith("/live-examples")) {
+          return jsonResp({
+            mission_id: xssMission.id,
+            unlocked_for_live: true,
+            spoiler_protected: false,
+            topic_label: `Live ${svgXss}`,
+            detection_types: ["brute_force"],
+            mitre_id: "T1110",
+            bridge_note: `Bridge ${jsLink}`,
+            how_to_try_locally: "Run local lab.",
+            notice: "Sanitized",
+            examples: [],
+          });
+        }
+        throw new Error(`Unexpected ${p}`);
+      })
+    );
+
+    const { container } = render(<DetectiveTab />);
+    // Trigger XSS in uploaded filename inside My Stats PROGRESS FILE
+    fireEvent.click(await screen.findByRole("button", { name: /PROGRESS FILE/i }));
+    const fileInput = screen.getByLabelText("Upload progress JSON file");
+    const evilNameFile = new File(
+      [JSON.stringify({ format_version: 1, game_id: "baitscribe-soc-detective", total_xp: 0, levels: [] })],
+      `${svgXss}.json`,
+      { type: "application/json" }
+    );
+    fireEvent.change(fileInput, { target: { files: [evilNameFile] } });
+    await waitFor(() => {
+      expect(container.textContent).toContain("UNVERIFIED");
+    });
+
+    // Open mission & run terminal + AI hint
+    fireEvent.click(screen.getByRole("button", { name: /Play SOC Detective/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Case <svg/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText(/Case <svg/i).closest("button"));
+    const termInput = await screen.findByLabelText(/detective@lab:~\/lab\$/i);
+    fireEvent.change(termInput, { target: { value: "ls" } });
+    fireEvent.submit(termInput.closest("form"));
+    await waitFor(() => {
+      expect(container.textContent).toContain("<script>alert(1)</script>");
+    });
+    const qBox = await screen.findByLabelText(/Ask a concise investigation question/i);
+    fireEvent.change(qBox, { target: { value: "help" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ask AI Coach/i }));
+    await waitFor(() => {
+      expect(container.textContent).toContain("Reply <img src=");
+    });
+
+    // Assert zero injected HTML elements or javascript: links exist anywhere in the DOM
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg[onload]")).toBeNull();
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
 });

@@ -1,31 +1,45 @@
-# BaitScribe — Likely Judge Questions & Honest Short Answers
+# BaitScribe — Judge Questions & Honest Short Answers
 
-**1. Why use regex/deterministic rules instead of Machine Learning (Isolation Forest / deep classifiers)?**  
-Deterministic rules with MITRE ATT&CK / ATLAS mappings are lightweight (~8 GB RAM, CPU-only, instant startup), reproducible across runs, and produce exact auditable evidence IDs without needing training datasets or risking opaque black-box false positives in a small lab. Isolation Forest was intentionally skipped.
+**1. Why no machine learning (Isolation Forest / deep classifiers)?**  
+Deterministic MITRE ATT&CK / ATLAS rules run on CPU in ~8 GB RAM, start instantly, need no training dataset, and cite exact auditable evidence IDs. Isolation Forest was intentionally skipped so defenders always see *why* an alert fired.
 
-**2. Are your confidence numbers real calibrated probabilities?**  
-No. They are **hand-picked heuristic scores** (labeled `"Heuristic score (not a probability)"` in both JSON models and the React UI) reflecting rule specificity and corroborating signals (such as burst speed or targeting sensitive OS files).
+**2. How are confidence scores chosen? Are they probabilities?**  
+No. They are **hand-picked heuristic scores** (`0.05`–`0.99`, labeled `"Heuristic score (not a probability)"` in JSON and UI) combining rule specificity with corroborating cues such as fast bursts or sensitive file targets (`/etc/passwd`, IAM paths).
 
-**3. Can attackers bypass your regex detection rules?**  
-Yes. Regex + 2-pass URL normalization catch many common obfuscations (`/**/`, `$IFS`, double percent-encoding, `..%5cwindows%5cwin.ini`), but deeply nested encodings, semantic paraphrasing of prompt injections without override/suppression terms, or slow distributed probes across multiple IPs outside the 15-minute window remain documented gaps.
+**3. What are your regex limits?**  
+Two-pass URL decoding, SQL `/*...*/` collapse, and `$IFS` normalization catch common evasions, **but** deeply nested encodings (3+ layers), semantic paraphrases of prompt injection without override/suppression terms, and slow distributed multi-IP scans outside the 15-minute window remain documented gaps.
 
-**4. How do you stop prompt injection inside logs from hijacking your AI summary?**  
-Attacker payloads are redacted, stripped of delimiters/scripts, truncated (`max_llm_evidence_chars`), and wrapped inside `<UNTRUSTED_EVIDENCE_DATA>`. Even if a hijacked LLM returns `"severity: low"` or `"safe"`, `DetectionSummarizer` rejects override/script outputs back to deterministic templates, and the LLM can **never** alter detection type, severity, confidence, or MITRE ID.
+**4. How does prompt-injection defense work — and what are its limits?**  
+Traffic payloads are redacted, stripped of delimiters/scripts, truncated, and fenced inside `<UNTRUSTED_EVIDENCE_DATA>`. Guard checks reject override/script/dismissive LLM replies and revert to deterministic templates, and the LLM can never alter detection type, severity, confidence, or MITRE ID. **Limit:** If an LLM subtly paraphrases safe-sounding prose without forbidden cues, humans still treat AI text as advisory only.
 
-**5. Have you tested Ollama and Docker in live environments?**  
-No. Neither Ollama nor Docker is part of the tested local runtime. Deterministic template summaries run natively; guarded LLM parsing and safety rejection were verified via mocked callers; Docker was left out so we never weaken `bind_host == "127.0.0.1"` enforcement for container bridge networking. Containerized and live-Ollama runs are **untested**.
+**5. Why are the SOC Detective and Kali Linux Lab terminals simulated?**  
+So anyone can safely run commands (`grep`, `cut`, `base64`, `sudo su -`, etc.) inside a browser with zero risk to the laptop. AST tests prove `game/` contains zero `subprocess`, `os`, `shlex`, `pathlib`, `socket`, `open`, `eval`, `exec`, or terminal `re`. **Limit:** Subtle flags may differ from GNU coreutils on real Kali Linux.
 
-**6. How did you evaluate precision and recall when every attack comes from `127.0.0.1`?**  
-In `tests/attack_simulation/evaluator.py`, each scenario runs in its own isolated temp folder (`logs/events.jsonl` + `storage/sentinel.db`) with dedicated ephemeral `127.0.0.1` ports so scenarios never merge. Note: this self-made localhost dataset checks regression and tricky benign cases (`O'Brien`, small uploads, `"select"`/`"ignore"` words) and does **not** predict real-world internet accuracy.
+**6. What is "unverified progress"?**  
+Guests save backups as plain JSON (no accounts or emails). Because anyone can edit JSON in Notepad, imported progress files and built-in Act demo saves are stored in separate SQLite tables, labeled **`UNVERIFIED`** everywhere, unlock levels for casual play only, and **never** grant verified XP or overwrite verified solves.
 
-**7. Why did 7 detections only emit 5 alerts, and how did you fix that without removing rate limiting?**  
-The normal default per-IP rate limit (`5` alerts / `15m`) prevents alert fatigue. Previously, `AlertManager` evaluated `prompt_injection` last and silently dropped #6. Now `AlertManager` prioritizes `critical` severity and standout `prompt_injection` (`AML.T0051.001`) first while keeping the `5`-alert cap active, and persists any held-back detection in `rate_limited_alerts` so it appears explicitly in `GET /alerts`, CLI output, and the Dashboard UI.
+**7. Why are answers in a public GitHub repo acceptable?**  
+BaitScribe is an educational tool, not a proctored exam platform. Keeping answers in backend-only modules (`game/answer_key.py`, `game/kali_lab.py`, `game/kali_levels_ext.py`) prevents accidental spoilers in API responses, logs, and the compiled frontend bundle — it is explicitly documented as **anti-spoiler UX, not cryptographic secrecy**.
 
-**8. What stops attacker payloads like `<script>alert(1)</script>` or `<img onerror=...>` from executing in the SOC dashboard?**  
-React renders all attacker fields strictly as text nodes (zero `dangerouslySetInnerHTML`, zero `eval`), HTML reports download as sandboxed attachments (`sandbox` CSP), and FastAPI enforces strict CSP (`script-src 'self'; object-src 'none'; frame-ancestors 'none'`) plus `Host`, `Origin`, and `X-Sentinel-Request: 1` CSRF checks.
+**8. What does the optional AI see — and never see?**  
+- **SOC Incident Summaries (`AI Settings`):** Sees redacted, `[MASKED_IP]`-anonymized evidence inside `<UNTRUSTED_EVIDENCE_DATA>`. Never sees plaintext passwords, API keys, raw IPs, or tool access.
+- **SOC Detective AI Hints:** Sees only mission story, task, allowed command names, already-revealed static hint tiers, and the sanitized `<=300`-char question. **Never sees** virtual logs, terminal outputs, choice options, ordered-list choices, `_ANSWER_KEY`, XP/stars, session IDs, or non-story IPs.
+- **Provider list (all 6 official HTTPS providers, RAM-only keys, off by default):** **Anthropic**, **OpenAI**, **DeepSeek**, **NVIDIA (NIM)**, **KIMI (Moonshot AI)** *(3 fixed endpoint tiers: `global` `api.moonshot.ai`, `china` `api.moonshot.cn`, `coding` `api.kimi.com/coding`)*, and **Google Gemini**.
 
-**9. Did you use AI coding tools to build this?**  
-Yes. AI coding tools were used to assist with architecture structuring, code implementation, test authoring, and documentation drafting, while all execution, tests, builds, and evaluation metrics were run and verified locally.
+**9. What stops XSS, CSRF, or tunnel exposure?**  
+React renders all attacker/game text as inert plain text (`0` `dangerouslySetInnerHTML`), strict CSP blocks external scripts/frames (`script-src 'self'`, `frame-ancestors 'none'`), and `LoopbackSecurityMiddleware` enforces loopback `Host` (rejecting duplicate `Host` and tunnel domains with `403`), `Origin`, and `X-Sentinel-Request: 1`. Because **AI Settings** and **Reset Demo** have no owner login, **never expose BaitScribe through a tunnel or reverse proxy**.
 
-**10. How does your optional BYOK AI feature protect API keys and attacker logs?**  
-BYOK starts **off by default**. Keys are never stored on disk, SQLite, logs, reports, URLs, HTTP errors, or browser storage — only in backend RAM (you must re-paste after a restart, or click **Remove Key** anytime). Only 6 official HTTPS endpoints are fixed in code (users cannot enter URLs). Ambiguous prefixes like `sk-` prompt the user instead of probing multiple providers. Per-provider consent is required before listing models (filtered to exclude audio/image/embedding-only models), testing (no incident data sent), or clicking **Generate AI Summary** — which masks all IPs to `[MASKED_IP]`, scrubs secrets, grants zero tools, enforces `12.0s` timeouts / `512` token caps / `10/min` rate limits / zero retries, validates all 5 structured learning sections, and falls back to the deterministic brief on any error or unsafe reply. All 6 providers pass mocked transport tests (`94` pytest + `9` vitest passing); live model discovery (`Google Gemini`, `NVIDIA NIM`) and a live structured brief (`Google Gemini`) were verified locally, while Anthropic, OpenAI, DeepSeek, and KIMI remain mock-tested only.
+**10. What is untested right now?**  
+- **Live paid LLM calls** for Phase 14 AI Hints and live calls for Anthropic, OpenAI, DeepSeek, and KIMI (mock-tested cleanly; Gemini & NVIDIA model discovery and a live Gemini SOC brief were tested earlier).
+- **Human playtest** with 3–5 external testers (**not done yet**; `docs/playtest_guide.md` is ready).
+- **Live Ollama daemon & Docker** (Docker intentionally omitted to preserve strict `127.0.0.1` binding).
+- **Manual click-through of all 100 levels** in a live browser (verified via automated walkthrough/unit tests).
+
+**11. What would you build next?**  
+Run the 3–5 tester playtest and tighten confusing missions; add real auth/HTTPS/container sandboxing if ever targeting classroom multi-user hosting; add optional multi-layer decoder rules and benchmark on a larger anonymized public dataset (e.g., Cowrie/CIC samples); and re-check live key flows for all 6 BYOK providers.
+
+**12. How did you use AI tools?**  
+AI coding assistants helped draft architecture, implementation, tests, and documentation, while every command, test suite, security scan, evaluation benchmark, demo GIF capture, and build check was executed and verified locally in this repository.
+
+**13. Why do some internal files still say `SentinelCloud` or `X-Sentinel-Request`?**  
+The project was originally named SentinelCloud before rebranding to **BaitScribe**. All user-facing titles, UI text, and docs use **BaitScribe**, while internal identifiers (`SentinelEvent`, `SentinelSettings`, `X-Sentinel-Request`, `start_sentinelcloud.py`, `storage/sentinelcloud.db`) stay unchanged to keep configs and tests clean.

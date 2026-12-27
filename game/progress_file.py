@@ -75,13 +75,35 @@ def parse_and_validate_progress_bytes(
     except UnicodeDecodeError as exc:
         raise ProgressFileValidationError() from exc
 
+    # Reject pathologically deep nesting before json.loads to avoid RecursionError DoS.
+    depth = 0
+    in_str = False
+    escaped = False
+    for ch in text:
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in ("{", "["):
+            depth += 1
+            if depth > 16:
+                raise ProgressFileValidationError()
+        elif ch in ("}", "]"):
+            depth = max(0, depth - 1)
+
     try:
         data = json.loads(
             text,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonfinite_constant,
         )
-    except (json.JSONDecodeError, ValueError) as exc:
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ProgressFileValidationError() from exc
 
     if not isinstance(data, dict):

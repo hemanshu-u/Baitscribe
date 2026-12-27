@@ -24,12 +24,20 @@
 <p align="center">
   <a href="docs/user_guide.md">New User Guide</a> &bull;
   <a href="docs/design_document.md">Architecture</a> &bull;
+  <a href="docs/evaluation_summary.md">Evaluation</a> &bull;
   <a href="docs/security_ethics.md">Security &amp; Ethics</a> &bull;
+  <a href="docs/security_review.md">Security Review</a> &bull;
+  <a href="docs/known_limits.md">Known Limits</a> &bull;
+  <a href="docs/playtest_guide.md">Playtest Guide</a> &bull;
   <a href="docs/demo_script.md">Demo Script</a> &bull;
-  <a href="docs/judge_questions.md">FAQ &amp; Limits</a>
+  <a href="docs/pitch_kit.md">Pitch Kit</a> &bull;
+  <a href="docs/judge_questions.md">FAQ</a> &bull;
+  <a href="SECURITY.md">SECURITY.md</a>
 </p>
 
 > **Safety & Ethics Notice:** BaitScribe binds strictly to `127.0.0.1`, uses dummy decoy credentials only, never executes or fetches attacker input, redacts secrets before writing disk logs, enforces strict Content Security Policy + loopback origin/CSRF headers, and commits zero secrets or databases.
+
+> **Startup Warning — Do NOT Expose Through a Tunnel or Reverse Proxy:** **AI Settings** and **Reset Demo** have **no separate owner login or user accounts**. Never run BaitScribe behind ngrok, Cloudflare Tunnel, localtunnel, or a reverse proxy. Non-loopback `Host` headers (including tunnel domains) are blocked with HTTP `403`, and a proxy rewriting `Host` to `127.0.0.1` would bypass that safeguard.
 
 > **New to BaitScribe?** Start with the step-by-step **[New User Guide](docs/user_guide.md)** to launch the lab, trigger safe probes, and explore the dashboard in minutes.
 
@@ -83,7 +91,7 @@ Cloud and self-hosted infrastructure faces constant automated SSH password spray
 
 ## Interactive Training Center: SOC Detective &amp; Kali Linux Lab *(100 Cases)*
 
-> **Guest Privacy, Unverified Progress &amp; Public-Repo Notice:** Guests store **no personal data** — no accounts, emails, passwords, client IP persistence, or browser `localStorage`/`sessionStorage`. Each guest gets a random `256`-bit token returned only in an `HttpOnly; SameSite=Strict` cookie while SQLite saves only the `SHA-256` session hash, timestamps, and integer counters/flags/stars/XP (`ON DELETE CASCADE`). Submitted answers and terminal commands are never stored or echoed, and seeded logs use documentation-only IPv4 ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`). Imported progress files and built-in Act demo saves are **always labeled `UNVERIFIED`** (unlocks for casual play only; never grants verified XP or overwrites verified completions) because anyone can edit a JSON file. **Because this repository is public, SOC Detective answers and Kali Linux Lab dummy passwords/flags are not secret** — keeping them out of API responses and the compiled frontend bundle is purely an educational anti-spoiler boundary, not cryptographic secrecy.
+> **Guest Privacy, Unverified Progress &amp; Public-Repo Notice:** Guests store **no personal data** — no accounts, emails, passwords, client IP persistence, or browser `localStorage`/`sessionStorage`. Each guest gets a random `256`-bit token returned only in an `HttpOnly; SameSite=Strict` cookie while SQLite saves only the `SHA-256` session hash, timestamps, and integer counters/flags/stars/XP (`ON DELETE CASCADE`). Submitted answers and terminal commands are never stored or echoed, and seeded logs use documentation-only IPv4 ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`). Imported progress files and built-in Act demo saves are **always labeled `UNVERIFIED`** (unlocks for casual play only; never grants verified XP or overwrites verified completions) because anyone can edit a JSON file. **Because this repository is public, SOC Detective answers and Kali Linux Lab dummy passwords/flags are not secret** — keeping them out of API responses and the compiled frontend bundle is purely an educational anti-spoiler boundary, not cryptographic secrecy. Optional **AI Coach** hints are off by default, never accept guest API keys, and filter replies locally against the answer key; however, **server-side answer checking cannot prevent an external AI model from sharing general cybersecurity knowledge related to a choice question.**
 
 | Method &amp; Endpoint | Guards | Purpose |
 |---|---|---|
@@ -99,6 +107,10 @@ Cloud and self-hosted infrastructure faces constant automated SSH password spray
 | `GET /game/export` | Guest cookie + `Host` + `10/min` | Exports a JSON progress backup (`format_version`, `game_id`, `total_xp`, sequential completed SOC Detective levels with `best_stars` and `hints_used`). Excludes session ID, cookie, hashes, timestamps, answers, and commands. |
 | `POST /game/import` | Guest cookie + CSRF + `16 KB` + `10/min` | Strictly validates UTF-8 JSON (no extra fields, duplicates, gaps, invalid stars/hints, `NaN`, or inflated XP; zero echo on errors) and stores entries strictly as **`UNVERIFIED`** without affecting verified XP or completions. |
 | `GET /game/demo-saves` | Guest cookie + `Host` check | Lists 5 built-in Act starter saves (`Levels 1, 11, 21, 31, 41`), all clearly marked `unverified: true` (exposed via collapsible **`Quick Demo Jump`**). Loading one routes through the exact same `POST /game/import` validator. |
+| `GET /game/ai-hint/status` | Guest cookie + `Host` check + `no-store` | Returns whether owner BYOK AI hints are enabled (never exposing keys or endpoints), plus guest-session consent state and per-mission/session limits. |
+| `POST /game/ai-hint/consent` | Guest cookie + CSRF + `no-store` | Records the guest's explicit privacy/cost notice acceptance in SQLite for that guest session only (never in browser storage). |
+| `POST /game/ai-hint` | Guest cookie + unlocked + consent + CSRF + `422` scrub | Sends only mission story, task, allowed command names, revealed static hints, and sanitized `<=300`-char question to the owner's configured BYOK provider (`3/min`, `10/mission`, `40/session`). Discards any reply leaking answers, MITRE verdicts, choice options, scripts, links, or long code blocks, returning **`AI hint (may be wrong)`** or safe fallback without altering XP/stars. |
+| `GET /game/missions/{mission_id}/live-examples` | Guest cookie + unlocked + `no-store` | Links the mission to sanitized local honeypot detections (`See It Live`), redacting non-local IPs/secrets and locking mystery/verdict levels until solved so links never spoil answers. |
 | `GET /game/kali/levels` | Guest cookie + `Host` check | Lists all **50 Kali Linux Lab** levels across 5 tiers (*Beginner, Intermediate, Advanced, Expert, Master*) plus per-guest XP, stars, hints, wrong attempts, and command counts. Locked levels redact story/task/hints. |
 | `GET /game/kali/levels/{level_id}` | Guest cookie + unlocked check | Returns one sanitized unlocked Kali level descriptor (`403` generic error if locked). |
 | `POST /game/kali/terminal` | Guest cookie + unlocked + CSRF | Runs pure-Python in-memory Kali commands (`ls`, `cd`, `pwd`, `find`, `cat`, `nl`, `head`, `tail`, `grep`, `wc`, `sort`, `uniq`, `cut`, `rev`, `tr`, `base64`, `rot13`, `xxd`, `sha256sum`, `md5sum`, `strings`, simulated `sudo su -`, `ps`, `ss`) with server-enforced `/root` isolation and zero host access. |
@@ -128,7 +140,7 @@ Keys are optional and kept **strictly in backend process memory** — never pers
 | **Anthropic** | `sk-ant-` | `api.anthropic.com/v1/...` | `x-api-key` + `anthropic-version: 2023-06-01` | **Tested with HTTP mocks** *(pending live key)* |
 | **OpenAI** | `sk-proj-`, `sk-svcacct-`, `sk-admin-`, `sk-None-` | `api.openai.com/v1/...` | `Bearer` token; reasoning models use `max_completion_tokens`; bare `sk-` prompts manual choice | **Tested with HTTP mocks** *(pending live key)* |
 | **DeepSeek** | Shares `sk-` | `api.deepseek.com/models`, `.../chat/completions` | Ambiguous `sk-` selector requires explicit manual selection (never probes across providers) | **Tested with HTTP mocks** *(pending live key)* |
-| **KIMI (Moonshot)** | `sk-kimi-`, `sk-` | Fixed `global` (`moonshot.ai`), `china` (`moonshot.cn`), or `coding` (`kimi.com/coding`) | `Bearer` token across fixed regional/coding tiers | **Tested with HTTP mocks** *(pending live key)* |
+| **KIMI (Moonshot AI)** | `sk-kimi-`, `sk-` | 3 fixed endpoint tiers: `global` (`api.moonshot.ai`), `china` (`api.moonshot.cn`), `coding` (`api.kimi.com/coding`) | `Bearer` token; pick tier matching your key (`sk-kimi-` defaults to `coding`) | **Tested with HTTP mocks** *(pending live key)* |
 
 ---
 
@@ -136,26 +148,37 @@ Keys are optional and kept **strictly in backend process memory** — never pers
 
 ```mermaid
 flowchart LR
-    T["Local Lab Traffic (127.0.0.1 Only)"] --> SSH["SSH Honeypot (127.0.0.1:2222)"]
-    T --> HTTP["HTTP Fake Login (127.0.0.1:8080)"]
-    T --> API["Fake Cloud API (127.0.0.1:8081)"]
+    T["Local Lab Traffic (127.0.0.1 Only)"] --> SSH["SSH Honeypot (:2222)"]
+    T --> HTTP["HTTP Fake Login (:8080)"]
+    T --> API["Fake Cloud API (:8081)"]
 
-    SSH --> RED1["Secret Redaction & Size Cap"]
-    HTTP --> RED1
-    API --> RED1
-    RED1 --> LOG["logs/events.jsonl (Gitignored, Rotating)"]
+    SSH --> RED["Secret Redaction & Size Cap"]
+    HTTP --> RED
+    API --> RED
+    RED --> LOG["logs/events.jsonl (Gitignored)"]
 
-    LOG --> COL["LogCollector (Offset & Rotation Checkpoints)"]
+    LOG --> COL["LogCollector (Checkpoints)"]
     COL --> DB["SQLite + FTS5 (storage/sentinelcloud.db)"]
 
-    DB --> DET["RuleDetector + Feature Extractor"]
+    DB --> DET["RuleDetector (10 MITRE Rules)"]
     DET --> SUM["Deterministic Brief / Guarded AI"]
-    SUM --> ALT["AlertManager (Priority Sort + Visible Rate-Limit Queue)"]
-    DB --> FAST["FastAPI SOC API & Static Dashboard (127.0.0.1:8000)"]
+    SUM --> ALT["AlertManager (Priority + Rate-Limit Queue)"]
+    DET --> REP["Reports (JSON / MD / Sandboxed HTML)"]
+
+    DB --> FAST["FastAPI SOC API & Static UI (:8000)"]
     ALT --> FAST
+    REP --> FAST
+
     FAST -->|"Optional BYOK (RAM Key + Consent + IP Masked)"| BYOK["6 Official HTTPS Providers"]
-    FAST --> UI["React + Vite Dark SOC Console (CSP & Loopback CSRF)"]
+    FAST --> SOCGAME["SOC Detective (50 Cases, In-Memory Terminal)"]
+    FAST --> KALI["Kali Linux Lab (50 Levels, In-Memory Shell)"]
+    SOCGAME -.->|"Metadata-Only See It Live"| DET
+    SOCGAME --> DB
+    KALI --> DB
+    FAST --> UI["React 19 + Vite 8 Console (CSP + Loopback CSRF)"]
 ```
+
+*(Note: All user-facing titles and docs use **BaitScribe**. Legacy internal identifiers such as `SentinelEvent`, `SentinelSettings`, `X-Sentinel-Request`, `start_sentinelcloud.py`, and `storage/sentinelcloud.db` remain for compatibility.)*
 
 ---
 
@@ -178,12 +201,14 @@ python -m venv .venv
 # 2. Install pinned dashboard packages, run frontend tests, and build static UI
 Push-Location dashboard
 npm ci
-npm test
+npm test -- --run
 npm run build
 Pop-Location
 
-# 3. Run full backend test suite (186 tests)
-.\.venv\Scripts\python.exe -m pytest -v
+# 3. Run full backend test suite (215 tests) & dependency audits
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pip_audit -r requirements.txt
+Push-Location dashboard; npm audit; Pop-Location
 
 # 4. Launch honeypots, continuous collector, and SOC Console on 127.0.0.1:8000
 .\.venv\Scripts\python.exe start_sentinelcloud.py
@@ -205,26 +230,52 @@ Pop-Location
 
 ---
 
+## Demo Reset & Pre-Demo Checklist
+
+**Simple Demo Reset:**
+- **SOC data:** Click **Reset Demo** in the dashboard header → type `RESET_DEMO_DATA`, *or* run `.\.venv\Scripts\python.exe -m ai_service.demo_reset --clear-logs`.
+- **Guest game progress:** Open **Detective** → **My Stats** → **PROGRESS FILE** → **Erase my data** → confirm.
+
+**Pre-Demo Checklist:**
+- [ ] Ports `8000`, `2222`, `8080`, `8081` free on `127.0.0.1`
+- [ ] Fresh database & logs (reset above)
+- [ ] Production UI built (`dashboard/dist/index.html` exists)
+- [ ] **AI Settings** left OFF (optional — never paste keys on camera)
+- [ ] Browser open at `http://127.0.0.1:8000/` (`100–125%` zoom)
+- [ ] Backup demo GIFs & sample reports ready (`assets/`, `sample_reports/`) — full script in [docs/demo_script.md](docs/demo_script.md)
+
+---
+
 ## Documentation & Sample Artifacts
 
 | File | Description |
 |---|---|
 | **[docs/user_guide.md](docs/user_guide.md)** | Step-by-step new user guide: install, triggering probes, reading alerts, BYOK setup, and troubleshooting. |
-| **[docs/design_document.md](docs/design_document.md)** | Data pipeline architecture, heuristic score formulas, storage schema, and design tradeoffs. |
-| **[docs/security_ethics.md](docs/security_ethics.md)** | Authorized lab boundaries, input/redaction safeguards, CSP/CSRF rules, and BYOK RAM-only invariants. |
-| **[docs/demo_script.md](docs/demo_script.md)** | 3–5 minute live presentation script with pre-demo checklist and fallback plan. |
-| **[docs/judge_questions.md](docs/judge_questions.md)** | Technical Q&amp;A covering heuristics vs ML, regex gaps, prompt injection defense, and privacy guarantees. |
+| **[docs/design_document.md](docs/design_document.md)** | Full architecture (Phases 1–15), 16 guest SQLite privacy tables, heuristic score formulas, and tradeoffs. |
+| **[docs/evaluation_summary.md](docs/evaluation_summary.md)** | Exact measured baseline BEFORE, AFTER, and UNSEEN evaluation results with small-dataset caveat. |
+| **[docs/security_ethics.md](docs/security_ethics.md)** | Authorized lab boundaries, tunnel warning, CSP/CSRF rules, redaction, and BYOK invariants. |
+| **[docs/security_review.md](docs/security_review.md)** | Phase 15/16 threat model, AST zero-shell proof, findings `F1`–`F8`, 28-route matrix, fuzzing & timing stats. |
+| **[docs/known_limits.md](docs/known_limits.md)** | Plain-language summary of what BaitScribe can and cannot guarantee today. |
+| **[docs/playtest_guide.md](docs/playtest_guide.md)** | Playtest kit for 3–5 testers (**status: not done yet** — no results recorded). |
+| **[docs/demo_script.md](docs/demo_script.md)** | 3–5 min second-by-second script, 90s version, Plan B, demo reset, and screenshot/recording plan. |
+| **[docs/pitch_kit.md](docs/pitch_kit.md)** | One-page pitch outline, 8-slide deck outline, and poster text block (no invented stats). |
+| **[docs/judge_questions.md](docs/judge_questions.md)** | Honest short Q&amp;A covering heuristics vs ML, regex gaps, prompt injection, simulated shells, AI tools, and roadmap. |
+| **[SECURITY.md](SECURITY.md)** | Supported localhost-only scope, no-tunnel rule, and vulnerability reporting instructions. |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | How to run tests, no-real-data rule, no-shell-in-games rule, and naming conventions. |
+| **[LICENSE](LICENSE)** | MIT License. |
 | **[sample_logs/demo_events_sample.jsonl](sample_logs/demo_events_sample.jsonl)** | Sample secret-redacted JSONL events (dummy data only). |
 | **[sample_reports/sample_incident_report.md](sample_reports/sample_incident_report.md)** | Sample escaped incident report in Markdown (also available in JSON). |
+| **[sample_reports/evaluation_report.md](sample_reports/evaluation_report.md)** | Raw Phase 7 before/after/unseen benchmark artifact. |
 
 ---
 
 ## Known Limitations & Transparency
 
-- **Localhost only (`127.0.0.1`):** Strictly an isolated single-host educational &amp; demo lab, not an internet-facing sensor.
-- **Self-made synthetic dataset:** Evaluation precision/recall reflect controlled loopback test scenarios and do **not** predict real-world internet detection accuracy.
+- **Localhost only (`127.0.0.1`):** Strictly an isolated single-host educational &amp; demo lab with **no owner login** — never expose via a tunnel or reverse proxy.
+- **Self-made synthetic dataset:** Evaluation results (`19/28` → `28/28`, `12/12` unseen, `0` benign FP) reflect controlled loopback scenarios and do **not** predict real-world internet detection accuracy. See [docs/evaluation_summary.md](docs/evaluation_summary.md).
 - **Hand-picked heuristic confidence scores:** Scores (`0.05`–`0.99`) are deterministic weights labeled `heuristic_score`, **not** statistical probabilities.
 - **Regex detection boundaries:** Multi-layer encodings beyond 2-pass URL decoding or novel prompt-injection phrasing without directive/suppression cues can bypass regex rules.
+- **Public repo &amp; `UNVERIFIED` saves:** Answers and dummy Kali flags are public in Git (anti-spoiler UX, not cryptographic secrets). Edited/imported JSON saves are strictly **`UNVERIFIED`**.
 - **No Isolation Forest / ML anomaly engine:** Intentionally excluded in favor of transparent, deterministic rules.
-- **Untested runtimes:** Docker (intentionally omitted to keep `127.0.0.1`-only binding strict) and a live local Ollama daemon are **untested**. All 6 BYOK providers pass automated HTTP mock tests; live Google Gemini &amp; NVIDIA NIM model discovery and a live Gemini brief were tested cleanly, while Anthropic, OpenAI, DeepSeek, and KIMI remain mock-tested unless supplied a runtime key. Full automated checks currently stand at **`186` backend Pytest** and **`17` frontend Vitest** tests passing. Interactive live browser playthrough of all 100 training levels (50 SOC Detective + 50 Kali Linux Lab) was not manually clicked through end to end (all SOC Detective levels are verified by the automated `/game/terminal` walkthrough test, and all 50 Kali Linux Lab levels are verified programmatically against the in-memory engine).
-- **AI coding tools disclosure:** AI coding assistants were used during planning, implementation, testing, and documentation drafting, with final code, builds, and tests executed and verified locally.
+- **Untested / pending items:** Docker (omitted to preserve strict `127.0.0.1` binding), live local Ollama daemon, live human playtesting with 3–5 testers (**not done yet**), live Phase 14 AI Hints, and live keys for Anthropic, OpenAI, DeepSeek, and KIMI (all 6 providers pass mocked HTTP tests; Gemini &amp; NVIDIA model discovery and a live Gemini brief were verified locally). Full automated suites stand at **`215` backend Pytest** and **`19` frontend Vitest** tests passing; `pip-audit` and `npm audit` report **0 known vulnerabilities**. Interactive browser click-through of all 100 levels was not manually executed end to end (verified programmatically).
+- **AI coding tools disclosure:** AI coding assistants were used during planning, implementation, testing, and documentation drafting, with final code, builds, security scans, and tests executed and verified locally.

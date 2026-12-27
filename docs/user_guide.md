@@ -2,7 +2,7 @@
 
 Welcome to **BaitScribe** — a safe, local-first cybersecurity honeypot lab, MITRE-mapped threat analyzer, and educational SOC dashboard running exclusively on `127.0.0.1`.
 
-> **Safety First:** BaitScribe binds only to `127.0.0.1`, uses intentionally fake decoy accounts (`decoy-admin-pass-not-real`, etc.), **never executes attacker commands**, and **never stores plaintext passwords or API keys** on disk.
+> **Safety First:** BaitScribe binds only to `127.0.0.1`, uses intentionally fake decoy accounts (`decoy-admin-pass-not-real`, etc.), **never executes attacker commands**, and **never stores plaintext passwords or API keys** on disk. Never expose BaitScribe through a tunnel or reverse proxy (owner controls have no separate login).
 
 ---
 
@@ -70,7 +70,7 @@ Wait ~2 seconds, then check **Overview**, **Detections**, and **Alerts** on `htt
 
 BaitScribe works **100% free offline** using built-in deterministic templates. If you want an AI cybersecurity mentor breakdown, follow these steps inside the **AI Settings** tab:
 
-1. **Paste your API key** into the masked input box (supports **Anthropic**, **OpenAI**, **DeepSeek**, **NVIDIA**, **KIMI**, and **Google Gemini** — including free AI Studio keys starting with `AIza` or `AQ.`, and free NVIDIA `nvapi-` keys).
+1. **Paste your API key** into the masked input box (supports **Anthropic**, **OpenAI**, **DeepSeek**, **NVIDIA (NIM)**, **KIMI (Moonshot AI)** with 3 fixed endpoint tiers — `global`, `china`, `coding` — and **Google Gemini**, including free AI Studio keys starting with `AIza` or `AQ.`, and free NVIDIA `nvapi-` keys).
 2. **Confirm the provider:** BaitScribe inspects distinct prefixes locally without making any network request. Shared prefixes (`sk-`) ask you to pick manually from the dropdown rather than probing multiple APIs.
 3. **Give consent:** Check the explicit per-provider box confirming API usage terms and acknowledging that only **secret-redacted, IP-masked (`[MASKED_IP]`)** evidence is sent when generating summaries.
 4. **Choose a model:** Click **Fetch Models** (non-text models like TTS/image/embedding are filtered out automatically) or enter an exact model ID manually.

@@ -37,6 +37,11 @@ from ai_service.reporter import IncidentReportGenerator
 from config import SentinelSettings, get_settings
 from game.answer_key import AnswerValidationError
 from game.schemas import (
+    AiHintConsentRequest,
+    AiHintConsentResponse,
+    AiHintRequest,
+    AiHintResponse,
+    AiHintStatusResponse,
     AnswerSubmitRequest,
     AnswerSubmitResponse,
     DemoSavesResponse,
@@ -54,6 +59,7 @@ from game.schemas import (
     KaliSubmitResponse,
     KaliTerminalRequest,
     KaliTerminalResponse,
+    MissionLiveExamplesResponse,
     ProgressExportFile,
     ProgressImportResponse,
     PublicMissionInfo,
@@ -61,6 +67,9 @@ from game.schemas import (
     TerminalExecuteResponse,
 )
 from game.sessions import (
+    AiHintConsentRequiredError,
+    AiHintRateLimitError,
+    AiHintValidationError,
     AnswerRateLimitError,
     GameService,
     GuestCapacityReachedError,
@@ -197,6 +206,26 @@ class LoopbackSecurityMiddleware:
             await self.app(scope, receive, send)
             return
 
+        raw_host_headers = [
+            v.decode("latin-1")
+            for k, v in scope.get("headers", [])
+            if k.decode("latin-1").lower() == "host"
+        ]
+        if len(raw_host_headers) != 1:
+            resp = JSONResponse({"detail": "Forbidden Host header"}, status_code=403)
+            await resp(scope, receive, send)
+            return
+
+        raw_origin_headers = [
+            v.decode("latin-1")
+            for k, v in scope.get("headers", [])
+            if k.decode("latin-1").lower() == "origin"
+        ]
+        if len(raw_origin_headers) > 1:
+            resp = JSONResponse({"detail": "Forbidden Origin header"}, status_code=403)
+            await resp(scope, receive, send)
+            return
+
         headers = {
             k.decode("latin-1").lower(): v.decode("latin-1")
             for k, v in scope.get("headers", [])
@@ -206,7 +235,7 @@ class LoopbackSecurityMiddleware:
         query_string = scope.get("query_string", b"").decode("latin-1")
 
         # 1. Validate Host header against loopback allowlist.
-        if not self._is_host_allowed(scope, headers.get("host", "")):
+        if not self._is_host_allowed(scope, raw_host_headers[0]):
             resp = JSONResponse({"detail": "Forbidden Host header"}, status_code=403)
             await resp(scope, receive, send)
             return
@@ -342,7 +371,7 @@ def create_app(
     reporter = IncidentReportGenerator(cfg, event_store)
     feedback_svc = FeedbackService(cfg, event_store)
     byok = byok_manager or ByokRuntimeManager(cfg)
-    game = game_service or GameService(cfg, event_store)
+    game = game_service or GameService(cfg, event_store, byok_manager=byok)
 
     application = FastAPI(
         title=cfg.app_name,
@@ -983,15 +1012,28 @@ def create_app(
         request: Request,
         session: GuestSession = Depends(require_guest_session),
     ) -> ProgressImportResponse:
-        """Validate raw <=16 KB JSON progress file strictly and persist as UNVERIFIED only."""
+        """Validate raw <=16 KB JSON progress file strictly (bounded stream read) as UNVERIFIED only."""
+        max_bytes = cfg.game.progress_max_import_bytes
         content_len_hdr = request.headers.get("content-length")
         if content_len_hdr and content_len_hdr.isdigit():
-            if int(content_len_hdr) > cfg.game.progress_max_import_bytes:
+            if int(content_len_hdr) > max_bytes:
                 raise HTTPException(
                     status_code=413,
                     detail="Progress file exceeds the maximum allowed size.",
                 )
-        raw_bytes = await request.body()
+        chunks: list[bytes] = []
+        total_bytes = 0
+        async for chunk in request.stream():
+            if not chunk:
+                continue
+            total_bytes += len(chunk)
+            if total_bytes > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Progress file exceeds the maximum allowed size.",
+                )
+            chunks.append(chunk)
+        raw_bytes = b"".join(chunks)
         try:
             return game.import_progress(session=session, raw_bytes=raw_bytes)
         except TransferRateLimitError as exc:
@@ -1013,6 +1055,86 @@ def create_app(
     ) -> DemoSavesResponse:
         """List built-in fixed unverified demo saves for jumping to any Act via POST /game/import."""
         return game.list_demo_saves()
+
+    # --- Phase 14: Optional BYOK AI Hints & Sanitized "See It Live" Learning Links ---
+
+    @application.get(
+        "/game/ai-hint/status",
+        response_model=AiHintStatusResponse,
+        tags=["game"],
+    )
+    def get_game_ai_hint_status(
+        session: GuestSession = Depends(require_guest_session),
+    ) -> AiHintStatusResponse:
+        """Return safe non-secret AI hint availability and guest consent/quota status."""
+        return game.get_ai_hint_status(session=session)
+
+    @application.post(
+        "/game/ai-hint/consent",
+        response_model=AiHintConsentResponse,
+        tags=["game"],
+    )
+    def accept_game_ai_hint_consent(
+        payload: AiHintConsentRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> AiHintConsentResponse:
+        """Persist guest-session acceptance of the AI hint privacy/cost notice in SQLite."""
+        try:
+            return game.set_ai_hint_consent(
+                session=session, accepted=bool(payload.accepted)
+            )
+        except AiHintConsentRequiredError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @application.post(
+        "/game/ai-hint",
+        response_model=AiHintResponse,
+        tags=["game"],
+    )
+    def post_game_ai_hint(
+        payload: AiHintRequest,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> AiHintResponse:
+        """Ask the owner-configured BYOK provider for an anti-spoiler coaching hint."""
+        try:
+            return game.request_ai_hint(
+                session=session,
+                mission_id=payload.mission_id,
+                question=payload.question,
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except AiHintConsentRequiredError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except AiHintValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except AiHintRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+
+    @application.get(
+        "/game/missions/{mission_id}/live-examples",
+        response_model=MissionLiveExamplesResponse,
+        tags=["game"],
+    )
+    def get_game_mission_live_examples(
+        mission_id: str,
+        session: GuestSession = Depends(require_guest_session),
+    ) -> MissionLiveExamplesResponse:
+        """Return sanitized live SOC detections linked to an unlocked mission."""
+        try:
+            return game.get_mission_live_examples(
+                session=session, mission_id=mission_id
+            )
+        except MissionNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except MissionLockedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     # --- Game 2: Kali Linux Lab (in-memory wargame, separate tables, same guest session) ---
 

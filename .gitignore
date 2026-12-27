@@ -15,9 +15,10 @@ __pycache__/
 *.pem
 *.crt
 
-# Local database and runtime artifacts
+# Local database, scratch files, and runtime/local reports
 logs/
 doc/
+scratch/
 storage/*.db*
 storage/*.sqlite*
 storage/objects/

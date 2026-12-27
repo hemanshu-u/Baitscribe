@@ -124,6 +124,14 @@ class GameSettings(BaseModel):
     progress_import_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
     progress_transfer_window_seconds: int = Field(default=60, ge=1, le=3600)
 
+    # Phase 14 optional BYOK AI hint safety, quota, and length limits.
+    ai_hint_max_question_chars: int = Field(default=300, ge=32, le=500)
+    ai_hint_max_reply_chars: int = Field(default=550, ge=100, le=1200)
+    ai_hint_max_per_mission_per_minute: int = Field(default=3, ge=1, le=30)
+    ai_hint_max_per_mission: int = Field(default=10, ge=1, le=100)
+    ai_hint_max_per_session: int = Field(default=40, ge=1, le=500)
+    ai_hint_window_seconds: int = Field(default=60, ge=1, le=3600)
+
 
 DEFAULT_DUMMY_ACCOUNTS: tuple[DummyAccount, ...] = (
     DummyAccount(

@@ -14,13 +14,26 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from config import SentinelSettings
+from ai_service.byok import ByokRateLimitError, ByokRuntimeManager
+from game.ai_hint_guard import (
+    AiHintValidationError,
+    build_game_hint_prompts,
+    build_safe_fallback_guidance,
+    validate_and_sanitize_ai_hint_reply,
+    validate_and_sanitize_question,
+)
 from game.answer_key import (
+    _ANSWER_KEY,
     AnswerValidationError,
     evaluate_answer,
     is_multi_choice_mission,
     validate_and_normalize_answer,
 )
 from game.generator import generate_mission_logs
+from game.learning_links import (
+    build_live_examples_response,
+    get_mission_detection_types,
+)
 from game.missions import (
     MAX_POSSIBLE_XP,
     TOTAL_MISSION_COUNT,
@@ -46,6 +59,9 @@ from game.kali_lab import (
     list_kali_levels_ordered,
 )
 from game.schemas import (
+    AiHintConsentResponse,
+    AiHintResponse,
+    AiHintStatusResponse,
     AnswerSubmitResponse,
     DemoSavesResponse,
     GameProgressResponse,
@@ -57,6 +73,7 @@ from game.schemas import (
     KaliSubmitResponse,
     MissionDefinition,
     MissionHint,
+    MissionLiveExamplesResponse,
     MissionProgressEntry,
     ProgressExportFile,
     ProgressImportResponse,
@@ -131,6 +148,27 @@ class MissionNotFoundError(KeyError):
     """Raised when referencing an unknown mission ID."""
 
 
+class AiHintConsentRequiredError(ValueError):
+    """Raised when guest has not yet accepted the AI hint notice for this session."""
+
+
+class AiHintRateLimitError(RuntimeError):
+    """Raised when guest AI hint per-minute, per-mission, session, or BYOK quota is exceeded."""
+
+    def __init__(self, retry_after_seconds: int, *, reason: str = "rate_limit") -> None:
+        if reason == "session_cap":
+            msg = "Session AI hint limit reached for this guest session."
+        elif reason == "mission_cap":
+            msg = "Per-mission AI hint limit reached for this mission."
+        elif reason == "provider_rate_limit":
+            msg = "Owner BYOK per-minute quota reached. Please wait a moment."
+        else:
+            msg = "Too many AI hint requests for this mission right now. Please wait."
+        super().__init__(msg)
+        self.retry_after_seconds = retry_after_seconds
+        self.reason = reason
+
+
 def generate_guest_token() -> str:
     """Create a cryptographically random 256-bit (>128-bit) URL-safe guest token."""
     return secrets.token_urlsafe(32)
@@ -152,9 +190,12 @@ class GameService:
         self,
         settings: SentinelSettings,
         store: SQLiteEventStore,
+        *,
+        byok_manager: ByokRuntimeManager | None = None,
     ) -> None:
         self.settings = settings
         self.store = store
+        self._byok = byok_manager
         self._lock = threading.Lock()
         self._create_hits: dict[str, deque[float]] = {}
         self._virtual_fs: dict[tuple[str, str], MappingProxyType[str, str]] = {}
@@ -914,8 +955,263 @@ class GameService:
             next_unlocked_level=outcome["next_unlocked_level"],
         )
 
+    # --- Phase 14: Optional BYOK AI Hints & Sanitized "See It Live" Links ---
+
+    def _effective_unlocked_level(self, session_hash: str) -> int:
+        ver_unlocked, _, _ = self.store.get_guest_progress_snapshot(session_hash)
+        unv_unlocked, _, _ = self.store.get_guest_unverified_snapshot(session_hash)
+        return max(ver_unlocked, unv_unlocked)
+
+    def get_ai_hint_status(self, *, session: GuestSession) -> AiHintStatusResponse:
+        """Return safe AI hint availability (no keys/endpoints) and per-guest counts."""
+        ready, provider_label, model_id = (
+            self._byok.is_ready_for_game_hints()
+            if self._byok is not None
+            else (False, None, None)
+        )
+        consent = self.store.get_guest_ai_hint_consent(session.session_hash)
+        used_session, per_mission = self.store.get_guest_ai_hint_counts(
+            session.session_hash
+        )
+        unlocked = self._effective_unlocked_level(session.session_hash)
+        safe_mission_usage = {
+            mid: cnt
+            for mid, cnt in per_mission.items()
+            if (defn := get_mission_definition(mid)) is not None and defn.level <= unlocked
+        }
+        return AiHintStatusResponse(
+            available=ready,
+            provider_label=provider_label if ready else None,
+            model=model_id if ready else None,
+            guest_consent_accepted=consent,
+            per_mission_limit=self.settings.game.ai_hint_max_per_mission,
+            per_mission_per_minute_limit=self.settings.game.ai_hint_max_per_mission_per_minute,
+            per_session_limit=self.settings.game.ai_hint_max_per_session,
+            used_in_session=used_session,
+            mission_usage=safe_mission_usage,
+        )
+
+    def set_ai_hint_consent(
+        self,
+        *,
+        session: GuestSession,
+        accepted: bool,
+        now: datetime | None = None,
+    ) -> AiHintConsentResponse:
+        """Store per-guest AI hint consent click strictly in SQLite (never browser storage)."""
+        if not accepted:
+            raise AiHintConsentRequiredError(
+                "You must accept the AI hint notice to enable AI coaching."
+            )
+        saved = self.store.set_guest_ai_hint_consent(
+            session_hash=session.session_hash, accepted=True, now=now
+        )
+        if not saved:
+            raise InvalidGuestSessionError("Invalid or expired guest session.")
+        return AiHintConsentResponse(
+            guest_consent_accepted=True,
+            notice=(
+                "AI hints enabled for this guest session only. Remember: AI hints can be "
+                "wrong and never reveal answers, logs, or your progress."
+            ),
+        )
+
+    def request_ai_hint(
+        self,
+        *,
+        session: GuestSession,
+        mission_id: str,
+        question: str,
+        now: datetime | None = None,
+    ) -> AiHintResponse:
+        """Process an optional BYOK coaching hint safely with strict input/output guards."""
+        definition = get_mission_definition(mission_id)
+        if definition is None:
+            raise MissionNotFoundError(f"Mission not found: {mission_id}")
+
+        self._require_mission_unlocked(session, definition)
+        sanitized_question = validate_and_sanitize_question(
+            question,
+            mission=definition,
+            max_chars=self.settings.game.ai_hint_max_question_chars,
+        )
+
+        ready, provider_label, model_id = (
+            self._byok.is_ready_for_game_hints()
+            if self._byok is not None
+            else (False, None, None)
+        )
+        used_session, per_mission = self.store.get_guest_ai_hint_counts(
+            session.session_hash
+        )
+        mission_used = per_mission.get(definition.id, 0)
+        max_m = self.settings.game.ai_hint_max_per_mission
+        max_s = self.settings.game.ai_hint_max_per_session
+
+        if not ready or self._byok is None:
+            return AiHintResponse(
+                mission_id=definition.id,
+                ok=False,
+                fallback_used=True,
+                label="Static guidance (AI off)",
+                provider_label=None,
+                model=None,
+                hint=build_safe_fallback_guidance(definition, reason="unconfigured"),
+                notice=(
+                    "Optional AI hints are turned off (no BYOK key configured in AI Settings). "
+                    "Static 3-tier hints still work offline and nothing was sent anywhere."
+                ),
+                used_for_mission=mission_used,
+                remaining_for_mission=max(0, max_m - mission_used),
+                used_in_session=used_session,
+                remaining_in_session=max(0, max_s - used_session),
+            )
+
+        if not self.store.get_guest_ai_hint_consent(session.session_hash):
+            raise AiHintConsentRequiredError(
+                "Accept the AI hint notice before asking your first AI question."
+            )
+
+        allowed, retry_after, reason, new_m_used, new_s_used = (
+            self.store.record_ai_hint_request_if_allowed(
+                session_hash=session.session_hash,
+                mission_id=definition.id,
+                level_number=definition.level,
+                max_per_mission_per_minute=self.settings.game.ai_hint_max_per_mission_per_minute,
+                max_per_mission=max_m,
+                max_per_session=max_s,
+                window_seconds=self.settings.game.ai_hint_window_seconds,
+                now=now,
+            )
+        )
+        if not allowed:
+            if reason == "invalid_session":
+                raise InvalidGuestSessionError("Invalid or expired guest session.")
+            if reason == "locked":
+                raise MissionLockedError(_GENERIC_LOCKED_MESSAGE)
+            if reason == "consent_required":
+                raise AiHintConsentRequiredError(
+                    "Accept the AI hint notice before asking your first AI question."
+                )
+            raise AiHintRateLimitError(retry_after_seconds=retry_after, reason=reason)
+
+        _, _, per_mission_snap = self.store.get_guest_progress_snapshot(
+            session.session_hash
+        )
+        hints_revealed = int(per_mission_snap.get(definition.id, {}).get("hints_revealed", 0))
+        revealed_hints = definition.hints[:hints_revealed]
+
+        sys_prompt, usr_prompt = build_game_hint_prompts(
+            definition,
+            revealed_hints=revealed_hints,
+            sanitized_question=sanitized_question,
+        )
+
+        try:
+            res = self._byok.request_game_hint(
+                system_prompt=sys_prompt,
+                user_prompt=usr_prompt,
+            )
+        except ByokRateLimitError as exc:
+            raise AiHintRateLimitError(
+                retry_after_seconds=60, reason="provider_rate_limit"
+            ) from exc
+
+        answer_rec = _ANSWER_KEY[definition.id]
+        raw_reply = str(res.get("reply") or "")
+        safe_reply = None
+        if res.get("ok") and not res.get("key_leaked"):
+            safe_reply = validate_and_sanitize_ai_hint_reply(
+                raw_reply,
+                mission=definition,
+                answer_record=answer_rec,
+                max_chars=self.settings.game.ai_hint_max_reply_chars,
+            )
+
+        if safe_reply is None:
+            fb_reason = "filtered" if res.get("ok") else "provider_error"
+            return AiHintResponse(
+                mission_id=definition.id,
+                ok=False,
+                fallback_used=True,
+                label="Safe coaching fallback (AI hint withheld)",
+                provider_label=provider_label,
+                model=model_id,
+                hint=build_safe_fallback_guidance(definition, reason=fb_reason),
+                notice=(
+                    "The model reply could not be shown safely without risking answer leaks or "
+                    "safety issues. Showing safe non-spoiler guidance instead (XP/stars unchanged)."
+                ),
+                used_for_mission=new_m_used,
+                remaining_for_mission=max(0, max_m - new_m_used),
+                used_in_session=new_s_used,
+                remaining_in_session=max(0, max_s - new_s_used),
+            )
+
+        return AiHintResponse(
+            mission_id=definition.id,
+            ok=True,
+            fallback_used=False,
+            label="AI hint (may be wrong)",
+            provider_label=str(res.get("provider_label") or provider_label or ""),
+            model=str(res.get("model") or model_id or ""),
+            hint=safe_reply,
+            notice=(
+                f"AI hint (may be wrong) via {res.get('provider_label') or provider_label} "
+                f"({res.get('model') or model_id}). Never affects XP or star ratings."
+            ),
+            used_for_mission=new_m_used,
+            remaining_for_mission=max(0, max_m - new_m_used),
+            used_in_session=new_s_used,
+            remaining_in_session=max(0, max_s - new_s_used),
+        )
+
+    def get_mission_live_examples(
+        self,
+        *,
+        session: GuestSession,
+        mission_id: str,
+    ) -> MissionLiveExamplesResponse:
+        """Return sanitized live SOC honeypot examples linked to this mission (spoiler-guarded)."""
+        definition = get_mission_definition(mission_id)
+        if definition is None:
+            raise MissionNotFoundError(f"Mission not found: {mission_id}")
+        self._require_mission_unlocked(session, definition)
+
+        _, _, per_mission = self.store.get_guest_progress_snapshot(session.session_hash)
+        is_completed = bool(per_mission.get(definition.id, {}).get("completed", False))
+
+        det_types = get_mission_detection_types(definition.id)
+        matched: list[tuple[Any, Any]] = []
+        seen_ids: set[str] = set()
+        for dtype in det_types:
+            rows = self.store.list_detections(detection_type=dtype, limit=3)
+            for det in rows:
+                if det.detection_id in seen_ids:
+                    continue
+                seen_ids.add(det.detection_id)
+                ev = (
+                    self.store.get_event_by_id(det.evidence_event_ids[0])
+                    if det.evidence_event_ids
+                    else None
+                )
+                matched.append((det, ev))
+                if len(matched) >= 3:
+                    break
+            if len(matched) >= 3:
+                break
+
+        return build_live_examples_response(
+            definition,
+            is_completed=is_completed,
+            detections_by_type=matched,
+        )
+
 
 __all__ = [
+    "AiHintConsentRequiredError",
+    "AiHintRateLimitError",
+    "AiHintValidationError",
     "AnswerRateLimitError",
     "AnswerValidationError",
     "GameService",

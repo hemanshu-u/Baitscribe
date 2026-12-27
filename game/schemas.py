@@ -447,3 +447,105 @@ class TerminalExecuteResponse(BaseModel):
     output: str
     truncated: bool
     ok: bool
+
+
+# --- Phase 14: Optional AI Hints & Learning Links Schemas ---
+
+
+class AiHintStatusResponse(BaseModel):
+    """Non-secret status of owner BYOK setup and guest-session hint consent/quotas."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    available: bool
+    provider_label: str | None = None
+    model: str | None = None
+    guest_consent_accepted: bool = False
+    per_mission_limit: int = 10
+    per_mission_per_minute_limit: int = 3
+    per_session_limit: int = 40
+    used_in_session: int = 0
+    mission_usage: dict[str, int] = Field(default_factory=dict)
+    static_hints_notice: str = (
+        "Static 3-tier hints always work offline without any API key or network request."
+    )
+
+
+class AiHintConsentRequest(BaseModel):
+    """Explicit server-persisted guest consent click before sending first AI hint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accepted: Literal[True]
+
+
+class AiHintConsentResponse(BaseModel):
+    """Safe confirmation of guest-session AI hint consent."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    guest_consent_accepted: bool
+    notice: str
+
+
+class AiHintRequest(BaseModel):
+    """Payload accepted by POST /game/ai-hint (strict <=300 char question limit)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mission_id: str = Field(..., min_length=3, max_length=64)
+    question: str = Field(..., min_length=1, max_length=300)
+
+
+class AiHintResponse(BaseModel):
+    """Plain-text AI coaching hint response (zero raw keys, answers, or options)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mission_id: str
+    ok: bool
+    fallback_used: bool
+    label: str
+    provider_label: str | None = None
+    model: str | None = None
+    hint: str
+    notice: str
+    used_for_mission: int = 0
+    remaining_for_mission: int = 10
+    used_in_session: int = 0
+    remaining_in_session: int = 40
+
+
+class LiveExampleCard(BaseModel):
+    """Sanitized real honeypot detection summary shown as a 'See It Live' example."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    detection_id: str
+    detection_type: str
+    mitre_id: str
+    mitre_name: str
+    mitre_tactic: str
+    severity: str
+    heuristic_score: float
+    event_count: int
+    created_at_utc: datetime
+    summary: str
+    sanitized_evidence_preview: str
+
+
+class MissionLiveExamplesResponse(BaseModel):
+    """'See It Live' educational link response scoped cleanly against mission spoilers."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mission_id: str
+    unlocked_for_live: bool
+    spoiler_protected: bool = False
+    topic_label: str
+    detection_types: tuple[str, ...] = ()
+    mitre_id: str | None = None
+    bridge_note: str = ""
+    how_to_try_locally: str = ""
+    notice: str
+    examples: tuple[LiveExampleCard, ...] = ()

@@ -25,6 +25,11 @@ from game.progress_file import (
     parse_and_validate_progress_bytes,
 )
 from game.schemas import (
+    AiHintConsentRequest,
+    AiHintConsentResponse,
+    AiHintRequest,
+    AiHintResponse,
+    AiHintStatusResponse,
     AnswerSubmitRequest,
     AnswerSubmitResponse,
     ChoicePrompt,
@@ -37,8 +42,10 @@ from game.schemas import (
     GuestSessionStatusResponse,
     HintRequest,
     HintResponse,
+    LiveExampleCard,
     MissionDefinition,
     MissionHint,
+    MissionLiveExamplesResponse,
     MissionProgressEntry,
     ProgressExportFile,
     ProgressImportResponse,
@@ -49,6 +56,9 @@ from game.schemas import (
     TerminalExecuteResponse,
 )
 from game.sessions import (
+    AiHintConsentRequiredError,
+    AiHintRateLimitError,
+    AiHintValidationError,
     AnswerRateLimitError,
     GameService,
     GuestCapacityReachedError,
@@ -63,6 +73,14 @@ from game.sessions import (
 )
 
 __all__ = [
+    "AiHintConsentRequest",
+    "AiHintConsentRequiredError",
+    "AiHintConsentResponse",
+    "AiHintRateLimitError",
+    "AiHintRequest",
+    "AiHintResponse",
+    "AiHintStatusResponse",
+    "AiHintValidationError",
     "AnswerRateLimitError",
     "AnswerSubmitRequest",
     "AnswerSubmitResponse",
@@ -80,9 +98,11 @@ __all__ = [
     "HintRequest",
     "HintResponse",
     "InvalidGuestSessionError",
+    "LiveExampleCard",
     "MAX_POSSIBLE_XP",
     "MissionDefinition",
     "MissionHint",
+    "MissionLiveExamplesResponse",
     "MissionLockedError",
     "MissionNotFoundError",
     "MissionProgressEntry",
