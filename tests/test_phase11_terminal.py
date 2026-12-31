@@ -425,9 +425,10 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
     )
     store = SQLiteEventStore(cfg.sqlite_db_path)
     svc = GameService(cfg, store)
+    t_base = datetime.now(timezone.utc) - timedelta(minutes=5)
 
-    tok_a, sess_a = svc.create_guest_session(client_key="127.0.0.1", now=_T0)
-    tok_b, sess_b = svc.create_guest_session(client_key="127.0.0.1", now=_T0)
+    tok_a, sess_a = svc.create_guest_session(client_key="127.0.0.1", now=t_base)
+    tok_b, sess_b = svc.create_guest_session(client_key="127.0.0.1", now=t_base)
 
     # Distinct per-guest virtual file mappings
     from game.missions import get_mission_definition
@@ -444,7 +445,7 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
             session=sess_a,
             mission_id="level-01-meet-the-logs",
             command=f"grep CANARY_TERM_CMD_{idx} web.log",
-            now=_T0 + timedelta(seconds=idx),
+            now=t_base + timedelta(seconds=idx),
         )
         assert res.ok is True
 
@@ -453,7 +454,7 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
             session=sess_a,
             mission_id="level-01-meet-the-logs",
             command="ls",
-            now=_T0 + timedelta(seconds=10),
+            now=t_base + timedelta(seconds=10),
         )
     assert exc_info.value.reason == "rate_limit"
     assert exc_info.value.retry_after_seconds >= 1
@@ -463,7 +464,7 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
         session=sess_b,
         mission_id="level-01-meet-the-logs",
         command="ls",
-        now=_T0 + timedelta(seconds=10),
+        now=t_base + timedelta(seconds=10),
     )
     assert res_b.ok is True
     assert store.get_terminal_command_count(sess_a.session_hash) == 3
@@ -475,7 +476,7 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
             session=sess_a,
             mission_id="level-01-meet-the-logs",
             command="ls",
-            now=_T0 + timedelta(seconds=70 + idx),
+            now=t_base + timedelta(seconds=70 + idx),
         )
         assert res.ok is True
 
@@ -484,7 +485,7 @@ def test_terminal_rate_limit_session_cap_zero_raw_storage_and_isolation(
             session=sess_a,
             mission_id="level-01-meet-the-logs",
             command="ls",
-            now=_T0 + timedelta(seconds=140),
+            now=t_base + timedelta(seconds=140),
         )
     assert cap_exc.value.reason == "session_cap"
 
